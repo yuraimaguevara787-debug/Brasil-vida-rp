@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Brasil Vida RP</title>
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#101a2b"><link rel="icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#9bc7d4;color:#fff;font:14px system-ui}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:#101a2bdd;border:1px solid #ffffff30;border-radius:13px;padding:10px;backdrop-filter:blur(8px)}
+#hud{position:fixed;inset:10px 10px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+#hud>*{pointer-events:auto}.brand{font-weight:900;color:#ffd36e;font-size:17px}.small{font-size:12px;color:#d5e2ef}
+#right{display:flex;gap:7px;align-items:flex-start}button,select,input{border:0;border-radius:9px;padding:9px;background:#294766;color:white;font-weight:700}
+button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;align-items:end;gap:10px;pointer-events:none}
+#bottom>*{pointer-events:auto}#controls{display:grid;grid-template-columns:repeat(3,46px);gap:5px}
+#controls button{height:43px;font-size:18px;background:#17283ddd;border:1px solid #ffffff33}
+#actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:end;max-width:60%}
+#actions button{background:#a56c2d}#feed{position:fixed;left:10px;top:90px;max-width:75%;font-size:12px;text-shadow:0 1px 3px #000}
+#login{position:fixed;inset:0;background:linear-gradient(#0d1b2be8,#14283de8);display:grid;place-items:center;z-index:5}
+#login .panel{width:min(90vw,360px);padding:22px;text-align:center}#login input{width:100%;margin:8px 0}
+#jobPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,330px);display:none;z-index:4}
+#jobPanel button{width:100%;margin:4px 0;text-align:left}
+@media(max-width:600px){.brand{font-size:14px}#hud{inset:7px 7px auto}#bottom{left:7px;right:7px;bottom:8px}#controls{grid-template-columns:repeat(3,40px)}#controls button{height:40px;padding:4px}#actions{max-width:58%}#actions button{padding:8px;font-size:12px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Entre na cidade e comece sua história.</p><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><button id="enter" style="width:100%;background:#b77c36">ENTRAR NA CIDADE</button><p class="small">Protótipo multiplayer — servidor necessário para jogar online.</p></div></div>
+<div id="hud">
+ <div class="panel"><div class="brand">BRASIL VIDA RP</div><div class="small" id="status">Conectando...</div></div>
+ <div id="right"><div class="panel"><b id="cash">R$ 500</b><div class="small" id="job">Desempregado</div></div><button id="jobsBtn">💼 Empregos</button></div>
+</div>
+<div id="feed"></div>
+<div id="jobPanel" class="panel"><b>Central de empregos</b><p class="small">Escolha uma profissão para seu personagem.</p>
+<button data-job="Entregador">📦 Entregador</button><button data-job="Motorista">🚕 Motorista</button><button data-job="Mecânico">🔧 Mecânico</button><button data-job="Policial">🚓 Policial</button><button data-job="Médico">🚑 Médico</button><button id="closeJobs" style="background:#6d3940">Fechar</button></div>
+<div id="bottom">
+ <div id="controls"><span></span><button data-key="up">▲</button><span></span><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+ <div id="actions"><button id="vehicle">🚗 Entrar no carro</button><button id="work">💵 Trabalhar</button></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+const socket=io();
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc7d4);scene.fog=new THREE.Fog(0x9bc7d4,55,145);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.querySelector("#game").appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8efff,0x66734c,2));
+const sun=new THREE.DirectionalLight(0xffe0b2,2.1);sun.position.set(-30,55,25);sun.castShadow=true;scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.88});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),mat(0x66885a));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function box(w,h,d,color,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+const road=box(16,.08,200,0x343b43,0,.05,0);const road2=box(200,.08,13,0x343b43,0,.06,-22);
+for(let z=-90;z<100;z+=12){box(.18,.09,5,0xf4e3a2,0,.12,z)}
+for(let x=-90;x<100;x+=12){box(4,.09,.16,0xf4e3a2,x,.13,-22)}
+function building(x,z,w,d,h,color){box(w,h,d,color,x,h/2,z);box(w*.75,.35,d*.75,0x3e5361,x,h+.18,z);for(let yy=1.5;yy<h-1;yy+=2.3)for(let xx=-w/2+1;xx<w/2-.5;xx+=2)box(.8,1,.08,0x8fc2d0,x+xx,yy,z-d/2-.05)}
+for(let i=0;i<34;i++){let side=i%2?1:-1,z=-88+i*5.3;if(Math.abs(z+22)<13)continue;let x=side*(13+Math.random()*17);building(x,z,6+Math.random()*5,6+Math.random()*5,7+Math.random()*18,[0xd7b78c,0xc7d4dc,0xd8a58c,0x9db7a0][i%4]);}
+function tree(x,z){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2,7),mat(0x765039));trunk.position.set(x,1,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(1.8,8,7),mat(0x356b45));crown.position.set(x,3,z);crown.castShadow=true;scene.add(crown)}
+for(let i=0;i<65;i++){let x=(Math.random()-.5)*190,z=(Math.random()-.5)*190;if(Math.abs(x)<12||Math.abs(z+22)<10)continue;tree(x,z)}
+// praça e ponto de ônibus
+box(8,.12,8,0xb7a98b,7,.12,4);box(2,2.5,1,0xe0c58f,7,1.4,4);
+const avatarGeo=new THREE.CapsuleGeometry(.48,.9,4,8);
+function makePlayer(p){const g=new THREE.Group();const body=new THREE.Mesh(avatarGeo,mat(p.color||0x4da3ff));body.position.y=1.15;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),mat(0xd6a57e));head.position.y=2;g.add(head);const tag=document.createElement("div");tag.textContent=p.name;tag.style.cssText="position:absolute;color:white;font:12px system-ui;text-shadow:0 1px 3px black;white-space:nowrap";return g}
+const self={x:0,z:8,rot:0,vehicle:false};let myMesh,others=new Map(),keys={},speed=0;
+const car=new THREE.Group();const chassis=new THREE.Mesh(new THREE.BoxGeometry(2,0.65,4),mat(0xc63e35));chassis.position.y=.7;car.add(chassis);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.6,.7,1.8),mat(0x83b8c8));cabin.position.set(0,1.35,-.2);car.add(cabin);for(let x of [-.85,.85])for(let z of [-1.25,1.25]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,12),mat(0x151515));wh.rotation.z=Math.PI/2;wh.position.set(x,.38,z);car.add(wh)}car.position.set(4,0,8);car.visible=false;scene.add(car);
+function addRemote(p){if(p.id===socket.id)return;let m=makePlayer(p);m.position.set(p.x,0,p.z);scene.add(m);others.set(p.id,m)}
+function notice(t){let f=document.querySelector("#feed");f.textContent=t;setTimeout(()=>{if(f.textContent===t)f.textContent=""},3500)}
+socket.on("connect",()=>document.querySelector("#status").textContent="Conectado ao servidor");
+socket.on("disconnect",()=>document.querySelector("#status").textContent="Desconectado");
+socket.on("welcome",d=>{self.x=d.self.x;self.z=d.self.z;d.players.forEach(addRemote);myMesh=makePlayer(d.self);scene.add(myMesh);document.querySelector("#status").textContent="Online • "+d.players.length+" na cidade"});
+socket.on("playerJoined",p=>{addRemote(p);notice(p.name+" entrou na cidade.")});
+socket.on("playerMoved",p=>{let m=others.get(p.id);if(m){m.position.set(p.x,0,p.z);m.rotation.y=p.rot}});
+socket.on("playerLeft",id=>{let m=others.get(id);if(m){scene.remove(m);others.delete(id)}});
+socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.money;document.querySelector("#job").textContent=p.job});
+socket.on("notice",notice);
+document.querySelector("#enter").onclick=()=>{let n=document.querySelector("#name").value.trim()||"Morador";socket.emit("join",{name:n});document.querySelector("#login").style.display="none"};
+document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel").style.display="block";
+document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
+document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});
+document.querySelector("#work").onclick=()=>socket.emit("earn");
+document.querySelector("#vehicle").onclick=()=>{self.vehicle=!self.vehicle;car.visible=self.vehicle;if(self.vehicle&&myMesh)myMesh.visible=false;else if(myMesh)myMesh.visible=true;document.querySelector("#vehicle").textContent=self.vehicle?"🚶 Sair do carro":"🚗 Entrar no carro";notice(self.vehicle?"Você entrou no carro.":"Você saiu do carro.")};
+document.querySelectorAll("[data-key]").forEach(b=>{let k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true});["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+function pressed(k){return !!keys[k]}
+let last=0;
+function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000||0,.04);last=t;
+let f=(pressed("up")||pressed("w")?1:0)-(pressed("down")||pressed("s")?1:0),turn=(pressed("left")||pressed("a")?1:0)-(pressed("right")||pressed("d")?1:0);
+let v=self.vehicle?13:6;self.rot+=turn*dt*2.2;self.x+=Math.sin(self.rot)*f*v*dt;self.z+=Math.cos(self.rot)*f*v*dt;
+if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.rotation.y=self.rot}
+if(self.vehicle){car.position.set(self.x,0,self.z);car.rotation.y=self.rot}
+if(t%100<18)socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:self.vehicle});
+let target=self.vehicle?car.position: new THREE.Vector3(self.x,0,self.z);
+let desired=new THREE.Vector3(target.x-Math.sin(self.rot)*8,5.5,target.z-Math.cos(self.rot)*8);
+camera.position.lerp(desired,.12);camera.lookAt(target.x,1.3,target.z);
+renderer.render(scene,camera)}
+requestAnimationFrame(loop);
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
