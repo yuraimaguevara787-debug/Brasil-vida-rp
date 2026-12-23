@@ -1,0 +1,63 @@
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const path = require("path");
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+const PORT = process.env.PORT || 3000;
+
+app.use(express.static(path.join(__dirname, "public")));
+
+const players = new Map();
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+io.on("connection", socket => {
+  socket.on("join", raw => {
+    const name = String(raw?.name || "Visitante").replace(/[<>]/g, "").slice(0, 16) || "Visitante";
+    const player = {
+      id: socket.id, name, x: Math.random() * 8 - 4, z: Math.random() * 8 - 4,
+      rot: 0, color: ["#4da3ff", "#f0a34a", "#67cf91", "#bd8cff"][Math.floor(Math.random()*4)],
+      money: 500, job: "Desempregado", vehicle: false
+    };
+    players.set(socket.id, player);
+    socket.emit("welcome", { self: player, players: [...players.values()] });
+    socket.broadcast.emit("playerJoined", player);
+  });
+
+  socket.on("move", data => {
+    const p = players.get(socket.id);
+    if (!p || !data) return;
+    p.x = clamp(Number(data.x) || 0, -95, 95);
+    p.z = clamp(Number(data.z) || 0, -95, 95);
+    p.rot = Number(data.rot) || 0;
+    p.vehicle = !!data.vehicle;
+    socket.broadcast.emit("playerMoved", p);
+  });
+
+  socket.on("job", job => {
+    const p = players.get(socket.id);
+    if (!p) return;
+    const allowed = ["Entregador", "Motorista", "Mecânico", "Policial", "Médico"];
+    if (!allowed.includes(job)) return;
+    p.job = job;
+    socket.emit("profile", {money:p.money, job:p.job});
+    io.emit("notice", `${p.name} agora trabalha como ${job}.`);
+  });
+
+  socket.on("earn", () => {
+    const p = players.get(socket.id);
+    if (!p) return;
+    p.money += 50;
+    socket.emit("profile", {money:p.money, job:p.job});
+    socket.emit("notice", "Trabalho concluído! Você recebeu R$ 50.");
+  });
+
+  socket.on("disconnect", () => {
+    players.delete(socket.id);
+    io.emit("playerLeft", socket.id);
+  });
+});
+
+server.listen(PORT, () => console.log(`Brasil Vida RP rodando na porta ${PORT}`));
