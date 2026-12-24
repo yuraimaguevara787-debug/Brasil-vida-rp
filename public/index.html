@@ -125,6 +125,31 @@ const avatarGeo=new THREE.CapsuleGeometry(.48,.9,4,8);
 function makePlayer(p){const g=new THREE.Group();const body=new THREE.Mesh(avatarGeo,mat(p.color||0x4da3ff));body.position.y=1.15;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),mat(0xd6a57e));head.position.y=2;g.add(head);const tag=document.createElement("div");tag.textContent=p.name;tag.style.cssText="position:absolute;color:white;font:12px system-ui;text-shadow:0 1px 3px black;white-space:nowrap";return g}
 const self={x:0,z:8,rot:0,vehicle:false};let myMesh,others=new Map(),keys={},speed=0;
 const car=new THREE.Group();const chassis=new THREE.Mesh(new THREE.BoxGeometry(2,0.65,4),mat(0xc63e35));chassis.position.y=.7;car.add(chassis);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.6,.7,1.8),mat(0x83b8c8));cabin.position.set(0,1.35,-.2);car.add(cabin);for(let x of [-.85,.85])for(let z of [-1.25,1.25]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,12),mat(0x151515));wh.rotation.z=Math.PI/2;wh.position.set(x,.38,z);car.add(wh)}car.position.set(4,0,8);car.visible=false;scene.add(car);
+
+// Trânsito e pedestres locais para dar movimento à cidade.
+const traffic=[],walkers=[];
+function makeTrafficCar(x,z,color,axis=0,dir=1){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2,0.72,4.1),mat(color));body.position.y=.68;body.castShadow=true;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.72,1.9),mat(0x8db8c5));cabin.position.set(0,1.35,-.2);g.add(cabin);
+ for(const wx of [-.88,.88])for(const wz of [-1.25,1.25]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,10),mat(0x171717));wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.35,wz);g.add(wheel)}
+ g.position.set(x,0,z);scene.add(g);traffic.push({mesh:g,axis,dir,speed:5+Math.random()*3});
+}
+for(let i=0;i<8;i++){
+ const lane=-390+i*110;
+ makeTrafficCar(-520+(i%2)*260,lane,[0xd54d3e,0xe5e0d2,0x386b9c,0xd5b342][i%4],0,i%2?1:-1);
+}
+function makeWalker(x,z){
+ const g=new THREE.Group(),shirt=[0x386b9c,0xb64d42,0x4e875b,0xb28a46][Math.floor(Math.random()*4)];
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.65,3,6),mat(shirt));body.position.y=.85;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.2,8,7),mat(0xb98261));head.position.y=1.48;g.add(head);
+ g.position.set(x,0,z);scene.add(g);
+ walkers.push({mesh:g,angle:Math.random()*Math.PI*2,turnAt:0,speed:1+Math.random()*.7});
+}
+for(let i=0;i<14;i++){
+ const lane=-455+Math.floor(Math.random()*8)*130;
+ makeWalker(lane+(Math.random()-.5)*18,-520+Math.random()*1040);
+}
 function addRemote(p){if(p.id===socket.id)return;let m=makePlayer(p);m.position.set(p.x,0,p.z);scene.add(m);others.set(p.id,m)}
 function notice(t){let f=document.querySelector("#feed");f.textContent=t;setTimeout(()=>{if(f.textContent===t)f.textContent=""},3500)}
 socket.on("connect",()=>document.querySelector("#status").textContent="Conectado ao servidor");
@@ -161,6 +186,16 @@ function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000||0,.0
 let f=(pressed("up")||pressed("w")?1:0)-(pressed("down")||pressed("s")?1:0),turn=(pressed("left")||pressed("a")?1:0)-(pressed("right")||pressed("d")?1:0);
 let v=self.vehicle?13:6;self.rot+=turn*dt*2.2;self.x=THREE.MathUtils.clamp(self.x+Math.sin(self.rot)*f*v*dt,-565,565);self.z=THREE.MathUtils.clamp(self.z+Math.cos(self.rot)*f*v*dt,-565,565);
 if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.rotation.y=self.rot}
+for(const v of traffic){
+ if(v.axis===0){v.mesh.position.x+=v.speed*v.dir*dt;if(v.mesh.position.x>560)v.mesh.position.x=-560;if(v.mesh.position.x< -560)v.mesh.position.x=560;v.mesh.rotation.y=v.dir>0?Math.PI/2:-Math.PI/2;}
+ else{v.mesh.position.z+=v.speed*v.dir*dt;if(v.mesh.position.z>560)v.mesh.position.z=-560;if(v.mesh.position.z< -560)v.mesh.position.z=560;}
+}
+for(const p of walkers){
+ p.turnAt-=dt;if(p.turnAt<=0){p.angle+=(Math.random()-.5)*1.5;p.turnAt=2+Math.random()*4;}
+ p.mesh.position.x+=Math.sin(p.angle)*p.speed*dt;p.mesh.position.z+=Math.cos(p.angle)*p.speed*dt;
+ if(Math.abs(p.mesh.position.x)>550||Math.abs(p.mesh.position.z)>550)p.angle+=Math.PI;
+ p.mesh.rotation.y=p.angle;
+}
 if(self.vehicle){car.position.set(self.x,0,self.z);car.rotation.y=self.rot}
 if(t%100<18)socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:self.vehicle});
 let target=self.vehicle?car.position: new THREE.Vector3(self.x,0,self.z);
