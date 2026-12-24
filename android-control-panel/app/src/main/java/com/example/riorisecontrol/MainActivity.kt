@@ -11,7 +11,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,12 +57,15 @@ class MainActivity : ComponentActivity() {
             }
             var overlayStatus by remember { mutableStateOf("Painel flutuante desligado") }
             var networkStatus by remember { mutableStateOf("Toque em verificar para testar a conexão") }
+            var deliveryActive by remember { mutableStateOf(prefs.getBoolean("delivery_active", false)) }
+            var deliveryCount by remember { mutableIntStateOf(prefs.getInt("delivery_count", 0)) }
+
             MaterialTheme(colorScheme = darkColorScheme(
                 background = Bg, surface = Panel, primary = Green,
                 onBackground = Color.White, onSurface = Color.White
             )) {
                 Column(
-                    Modifier.fillMaxSize().background(Bg).padding(20.dp),
+                    Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -72,10 +77,56 @@ class MainActivity : ComponentActivity() {
                                 fontWeight = FontWeight.Bold)
                         }
                         Surface(color = Color(0xFF173B2D), shape = RoundedCornerShape(50)) {
-                            Text("V1.2", Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            Text("V1.3", Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                 color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("MODO ENTREGADOR", color = Green, fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp)
+                            Text("Acompanhe suas entregas manualmente. O painel não executa ações dentro do jogo.",
+                                color = Color(0xFFB7C2D0), fontSize = 12.sp)
+                            Text("Entregas concluídas nesta sessão: $deliveryCount",
+                                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (deliveryActive) "Status: entrega em andamento"
+                                else "Status: aguardando próxima entrega",
+                                color = if (deliveryActive) Green else Color(0xFFB7C2D0),
+                                fontSize = 12.sp
+                            )
+                            if (!deliveryActive) {
+                                Button(onClick = {
+                                    deliveryActive = true
+                                    prefs.edit().putBoolean("delivery_active", true).apply()
+                                }, modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                                    Text("Iniciar acompanhamento", color = Color(0xFF07130D))
+                                }
+                            } else {
+                                Button(onClick = {
+                                    deliveryActive = false
+                                    deliveryCount += 1
+                                    prefs.edit().putBoolean("delivery_active", false)
+                                        .putInt("delivery_count", deliveryCount).apply()
+                                }, modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                                    Text("Confirmar entrega concluída", color = Color(0xFF07130D))
+                                }
+                            }
+                            OutlinedButton(onClick = {
+                                deliveryActive = false
+                                deliveryCount = 0
+                                prefs.edit().putBoolean("delivery_active", false)
+                                    .putInt("delivery_count", 0).apply()
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Reiniciar contador")
+                            }
+                        }
+                    }
+
                     Text("PREFERÊNCIAS DO APLICATIVO", color = Color(0xFF9AA8B8),
                         fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     labels.forEachIndexed { index, label ->
@@ -129,11 +180,10 @@ class MainActivity : ComponentActivity() {
                             }) { Text("Desativar painel") }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     Surface(color = Color(0xFF332B1C), shape = RoundedCornerShape(12.dp)) {
                         Text(
-                            "Este app salva preferências e verifica a conexão do aparelho. " +
-                                "Não controla o Rio Rise, não injeta comandos e não contorna o anti-cheat.",
+                            "Este app acompanha entregas por confirmação manual, salva preferências e verifica a conexão. " +
+                                "Não controla o Rio Rise, não executa entregas no jogo e não contorna o anti-cheat.",
                             Modifier.padding(13.dp), color = Color(0xFFFFD58A), fontSize = 11.sp
                         )
                     }
