@@ -180,7 +180,7 @@ io.on("connection", socket => {
         color: ["#4da3ff", "#f0a34a", "#67cf91", "#bd8cff"][Math.floor(Math.random()*4)],
         money: saved ? saved.money : 500,
         job: saved ? saved.job : "Desempregado",
-        vehicle: false, lastSaveAt: 0, lastMoveAt: Date.now()
+        vehicle: false, vehicleType: "car", lastSaveAt: 0, lastMoveAt: Date.now()
       };
       players.set(socket.id, player);
       if (account && !saved) await savePlayer(player);
@@ -228,6 +228,7 @@ io.on("connection", socket => {
     p.z = targetZ;
     p.rot = nextRot;
     p.vehicle = !!data.vehicle;
+    p.vehicleType = ["car", "moto", "truck"].includes(data.vehicleType) ? data.vehicleType : "car";
     p.lastMoveAt = now;
     socket.broadcast.emit("playerMoved", p);
     if (now - p.lastSaveAt > 5000) {
