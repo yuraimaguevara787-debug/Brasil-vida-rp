@@ -192,6 +192,17 @@ io.on("connection", socket => {
     }
   });
 
+  socket.on("chatMessage", raw => {
+    const p = players.get(socket.id);
+    if (!p) return;
+    const now = Date.now();
+    if (p.lastChatAt && now - p.lastChatAt < 900) return;
+    const message = String(raw || "").replace(/[<>]/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 180);
+    if (!message) return;
+    p.lastChatAt = now;
+    io.emit("chatMessage", { id: socket.id, name: p.name, text: message, at: now });
+  });
+
   socket.on("move", data => {
     const p = players.get(socket.id);
     if (!p || !data) return;
