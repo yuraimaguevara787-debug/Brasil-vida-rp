@@ -289,6 +289,7 @@ socket.on("playerMoved",p=>{
   m.visible=false;
   let v=remoteCars.get(p.id);
   if(!v){v=makeRemoteCar(p.color,p.vehicleType);scene.add(v);remoteCars.set(p.id,v);}
+  else if(v.userData.type!==p.vehicleType){scene.remove(v);v=makeRemoteCar(p.color,p.vehicleType);scene.add(v);remoteCars.set(p.id,v);}
   v.position.set(p.x,0,p.z);v.rotation.y=p.rot;
  }else{
   m.visible=true;
