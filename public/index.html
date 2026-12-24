@@ -162,6 +162,10 @@ socket.on("disconnect",()=>{
  document.querySelector("#status").textContent="Reconectando...";
  document.querySelector("#enter").disabled=true;
  hasJoined=false;
+ if(myMesh){scene.remove(myMesh);myMesh=null;}
+ for(const m of others.values())scene.remove(m);
+ others.clear();
+ self.vehicle=false;car.visible=false;
 });
 
 socket.on("welcome",d=>{self.x=d.self.x;self.z=d.self.z;d.players.forEach(addRemote);myMesh=makePlayer(d.self);scene.add(myMesh);document.querySelector("#status").textContent="Online • "+Math.max(0,d.players.length-1)+" outro(s) na cidade";document.querySelector("#cash").textContent="R$ "+d.self.money;document.querySelector("#job").textContent=d.self.job});
