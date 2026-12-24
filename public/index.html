@@ -21,7 +21,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 @media(max-width:600px){#minimap{width:112px;height:112px;right:8px;bottom:112px}}
 
 #login{position:fixed;inset:0;background:linear-gradient(#0d1b2be8,#14283de8);display:grid;place-items:center;z-index:5}
-#login .panel{width:min(90vw,360px);padding:22px;text-align:center}#login input{width:100%;margin:8px 0}
+#login .panel{width:min(90vw,360px);padding:22px;text-align:center}#login input{width:100%;margin:8px 0}#login a{display:block;text-decoration:none;border-radius:9px;padding:11px;margin:8px 0;background:#294766;color:white;font-weight:800}#login a.google{background:#fff;color:#263238}#login a.facebook{background:#1877f2;color:#fff}
 #jobPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,330px);display:none;z-index:4}
 #jobPanel button{width:100%;margin:4px 0;text-align:left}
 @media(max-width:600px){.brand{font-size:14px}#hud{inset:7px 7px auto}#bottom{left:7px;right:7px;bottom:8px}#controls{grid-template-columns:repeat(3,40px)}#controls button{height:40px;padding:4px}#actions{max-width:58%}#actions button{padding:8px;font-size:12px}}
@@ -29,10 +29,10 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 </head>
 <body>
 <div id="game"></div>
-<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Entre na cidade e comece sua história.</p><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><button id="enter" style="width:100%;background:#b77c36">ENTRAR NA CIDADE</button><p class="small">Protótipo multiplayer — servidor necessário para jogar online.</p></div></div>
+<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Crie sua conta ou entre para salvar seu personagem.</p><a id="googleLogin" class="google" href="/auth/google" style="display:none">Continuar com Google</a><a id="facebookLogin" class="facebook" href="/auth/facebook" style="display:none">Continuar com Facebook</a><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><button id="enter" style="width:100%;background:#b77c36">ENTRAR COMO VISITANTE</button><p id="loginInfo" class="small">Carregando opções de acesso...</p></div></div>
 <div id="hud">
  <div class="panel"><div class="brand">BRASIL VIDA RP</div><div class="small" id="status">Conectando...</div></div>
- <div id="right"><div class="panel"><b id="cash">R$ 500</b><div class="small" id="job">Desempregado</div></div><button id="jobsBtn">💼 Empregos</button></div>
+ <div id="right"><div class="panel"><b id="cash">R$ 500</b><div class="small" id="job">Desempregado</div></div><button id="jobsBtn">💼 Empregos</button><button id="logout" style="display:none">Sair</button></div>
 </div>
 <div id="feed"></div><div id="minimap"><canvas id="mapCanvas" width="280" height="280"></canvas></div>
 <div id="jobPanel" class="panel"><b>Central de empregos</b><p class="small">Escolha uma profissão para seu personagem.</p>
@@ -45,7 +45,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 <script type="module">
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-const socket=io();
+let authConfig={requireAuth:false,providers:{}};let authUser=null;const socket=io({autoConnect:false});
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc7d4);scene.fog=new THREE.Fog(0x9bc7d4,260,1250);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2200);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.querySelector("#game").appendChild(renderer.domElement);
@@ -171,7 +171,7 @@ function notice(t){let f=document.querySelector("#feed");f.textContent=t;setTime
 let hasJoined=false,wantsJoin=false,activeTask=null,taskMarker=null;
 socket.on("connect",()=>{
  document.querySelector("#status").textContent=wantsJoin?"Reconectado • entrando...":"Conectado • pronto para entrar";
- document.querySelector("#enter").disabled=false;
+ document.querySelector("#enter").disabled=!!(authConfig.requireAuth&&!authUser);
  if(wantsJoin&&!hasJoined){socket.emit("join",{name:document.querySelector("#name").value.trim()||"Morador"});hasJoined=true;}
 });
 socket.on("disconnect",()=>{
@@ -192,7 +192,7 @@ socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.mone
 socket.on("taskStarted",task=>{activeTask=task;if(taskMarker)scene.remove(taskMarker);taskMarker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.35,8,32),new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6418,emissiveIntensity:.8}));ring.rotation.x=Math.PI/2;ring.position.y=.25;taskMarker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.55}));beam.position.y=2.8;taskMarker.add(beam);taskMarker.position.set(task.x,0,task.z);scene.add(taskMarker);document.querySelector("#work").textContent="✅ Concluir serviço";notice("Serviço iniciado! Vá até o marcador dourado.");});
 socket.on("taskCompleted",p=>{activeTask=null;if(taskMarker){scene.remove(taskMarker);taskMarker=null}document.querySelector("#work").textContent="📍 Iniciar serviço";document.querySelector("#cash").textContent="R$ "+p.money;notice("Serviço concluído! Você recebeu R$ "+p.reward+".");});
 socket.on("notice",notice);
-document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador";wantsJoin=true;socket.emit("join",{name:n});hasJoined=true;document.querySelector("#login").style.display="none"};
+document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador";wantsJoin=true;if(!socket.connected)socket.connect();else{socket.emit("join",{name:n});hasJoined=true}document.querySelector("#login").style.display="none"};
 document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel").style.display="block";
 document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
 document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});
@@ -246,6 +246,7 @@ sun.position.set(Math.cos(phase)*90,18+daylight*75,Math.sin(phase)*90);
 scene.background.setHSL(.56,.34,.13+daylight*.48);renderer.toneMappingExposure=.82+daylight*.48;
 scene.fog.color.copy(scene.background);
 if(t-lastMap>120){drawMinimap();lastMap=t}renderer.render(scene,camera)}
+fetch("/auth/config").then(r=>r.json()).then(config=>{authConfig=config;return fetch("/auth/me")}).then(r=>r.json()).then(data=>{authUser=data.authenticated?data.user:null;const g=document.querySelector("#googleLogin"),fb=document.querySelector("#facebookLogin"),enter=document.querySelector("#enter"),info=document.querySelector("#loginInfo");if(authConfig.providers?.google)g.style.display="block";if(authConfig.providers?.facebook)fb.style.display="block";if(authConfig.requireAuth){enter.style.display="none";document.querySelector("#name").style.display="none";info.textContent=authUser?"Conta conectada. Entrando na cidade...":"Entre com Google ou Facebook para acessar e salvar seu personagem.";if(authUser){document.querySelector("#login").style.display="none";document.querySelector("#logout").style.display="block";wantsJoin=true;}}else{enter.style.display="block";info.textContent="Você pode entrar como visitante. Para salvar seu progresso, conecte um provedor de login no servidor.";}socket.connect();}).catch(()=>{document.querySelector("#loginInfo").textContent="Não foi possível carregar o acesso. Atualize a página.";socket.connect();});document.querySelector("#logout").onclick=()=>fetch("/auth/logout",{method:"POST"}).then(()=>location.reload());
 requestAnimationFrame(loop);
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
