@@ -143,17 +143,18 @@ function makePlayer(p){
  const shirt=mat(p.color||0x4da3ff),pants=mat(female?0x49334f:0x28384b),skin=mat(0xc88f69),hair=mat(female?0x211b18:0x30241e),shoes=mat(0x17191d);
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(female?.27:.34,female?.58:.68,4,8),shirt);torso.position.y=1.27;torso.scale.x=female?.92:1;torso.castShadow=true;g.add(torso);
  const hips=new THREE.Mesh(new THREE.BoxGeometry(female?.58:.52,.28,.34),pants);hips.position.y=.78;g.add(hips);
+ const arms=[],legs=[];
  for(const side of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,3,7),shirt);arm.position.set(side*(female?.37:.42),1.24,0);arm.rotation.z=side*-.12;arm.castShadow=true;g.add(arm);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,3,7),shirt);arm.position.set(side*(female?.37:.42),1.24,0);arm.rotation.z=side*-.12;arm.castShadow=true;g.add(arm);arms.push(arm);
   const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,8,7),skin);hand.position.set(side*(female?.4:.45),.91,0);g.add(hand);
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.53,3,7),pants);leg.position.set(side*.17,.39,0);leg.castShadow=true;g.add(leg);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.53,3,7),pants);leg.position.set(side*.17,.39,0);leg.castShadow=true;g.add(leg);legs.push(leg);
   const foot=new THREE.Mesh(new THREE.BoxGeometry(.25,.13,.38),shoes);foot.position.set(side*.17,.12,.07);g.add(foot);
  }
  const head=new THREE.Mesh(new THREE.SphereGeometry(.285,12,10),skin);head.position.y=1.98;head.castShadow=true;g.add(head);
  const cap=new THREE.Mesh(new THREE.SphereGeometry(.292,12,8,0,Math.PI*2,0,Math.PI*.55),hair);cap.position.y=2.055;g.add(cap);
  if(female){const backHair=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.42,4,7),hair);backHair.position.set(0,1.77,-.19);backHair.rotation.x=-.18;g.add(backHair);}
  else{const sideHair=new THREE.Mesh(new THREE.BoxGeometry(.54,.1,.42),hair);sideHair.position.set(0,2.05,0);g.add(sideHair);}
- g.userData.gender=p.gender||"masculino";
+ g.userData.gender=p.gender||"masculino";g.userData.arms=arms;g.userData.legs=legs;g.userData.lastMoveAt=0;
  return g;
 }
 const self={x:0,z:8,rot:0,vehicle:false};let myMesh,others=new Map(),keys={},speed=0,verticalVelocity=0,grounded=true,cameraYaw=0,cameraPitch=0;
@@ -203,7 +204,7 @@ socket.on("disconnect",()=>{
 
 socket.on("welcome",d=>{self.x=d.self.x;self.z=d.self.z;d.players.forEach(addRemote);myMesh=makePlayer(d.self);scene.add(myMesh);document.querySelector("#status").textContent="Online • "+Math.max(0,d.players.length-1)+" outro(s) na cidade";document.querySelector("#cash").textContent="R$ "+d.self.money;document.querySelector("#job").textContent=d.self.job});
 socket.on("playerJoined",p=>{addRemote(p);notice(p.name+" entrou na cidade.")});
-socket.on("playerMoved",p=>{let m=others.get(p.id);if(m){m.position.set(p.x,0,p.z);m.rotation.y=p.rot}});
+socket.on("playerMoved",p=>{let m=others.get(p.id);if(m){const moved=Math.hypot(m.position.x-p.x,m.position.z-p.z)>.035;m.position.set(p.x,0,p.z);m.rotation.y=p.rot;if(moved)m.userData.lastMoveAt=performance.now()}});
 socket.on("playerLeft",id=>{let m=others.get(id);if(m){scene.remove(m);others.delete(id)}});
 socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.money;document.querySelector("#job").textContent=p.job});
 socket.on("taskStarted",task=>{activeTask=task;if(taskMarker)scene.remove(taskMarker);taskMarker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.35,8,32),new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6418,emissiveIntensity:.8}));ring.rotation.x=Math.PI/2;ring.position.y=.25;taskMarker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.55}));beam.position.y=2.8;taskMarker.add(beam);taskMarker.position.set(task.x,0,task.z);scene.add(taskMarker);document.querySelector("#work").textContent="✅ Concluir serviço";notice("Serviço iniciado! Vá até o marcador dourado.");});
@@ -233,11 +234,13 @@ function drawMinimap(){
  c.fillStyle="#ffffff";c.beginPath();c.arc(self.x*scale,self.z*scale,6,0,Math.PI*2);c.fill();
  c.strokeStyle="#17283d";c.lineWidth=3;c.beginPath();c.moveTo(self.x*scale,self.z*scale);c.lineTo((self.x+Math.sin(self.rot)*18)*scale,(self.z+Math.cos(self.rot)*18)*scale);c.stroke();c.restore();
 }
+function animatePlayer(model,phase,amount){if(!model?.userData?.legs)return;const swing=Math.sin(phase)*amount;model.userData.legs[0].rotation.x=swing;model.userData.legs[1].rotation.x=-swing;model.userData.arms[0].rotation.x=-swing*.72;model.userData.arms[1].rotation.x=swing*.72;}
 function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000||0,.04);last=t;
 let f=(pressed("up")||pressed("w")?1:0)-(pressed("down")||pressed("s")?1:0),turn=(pressed("left")||pressed("a")?1:0)-(pressed("right")||pressed("d")?1:0);
 if(self.vehicle){const targetSpeed=f*22;speed=THREE.MathUtils.damp(speed,targetSpeed,3.0,dt);if(Math.abs(speed)>.2)self.rot+=turn*dt*1.35*(speed<0?-1:1);self.x=THREE.MathUtils.clamp(self.x+Math.sin(self.rot)*speed*dt,-565,565);self.z=THREE.MathUtils.clamp(self.z+Math.cos(self.rot)*speed*dt,-565,565);}
 else{const side=turn,mag=Math.hypot(f,side),nx=mag>1?side/mag:side,nf=mag>1?f/mag:f;const dx=Math.sin(cameraYaw)*nf+Math.cos(cameraYaw)*nx,dz=Math.cos(cameraYaw)*nf-Math.sin(cameraYaw)*nx;const running=pressed("sprint")||pressed("shift");const targetSpeed=(mag>0?(running?10:5.2)*Math.min(1,mag):0);speed=THREE.MathUtils.damp(speed,targetSpeed,mag>0?12:15,dt);self.x=THREE.MathUtils.clamp(self.x+dx*speed*dt,-565,565);self.z=THREE.MathUtils.clamp(self.z+dz*speed*dt,-565,565);if(mag>.05)self.rot=THREE.MathUtils.damp(self.rot,Math.atan2(dx,dz),12,dt);if(pressed("jump")&&grounded){verticalVelocity=7.2;grounded=false}if(!grounded){verticalVelocity-=18*dt;const y=(myMesh?.position.y||0)+verticalVelocity*dt;if(y<=0){if(myMesh)myMesh.position.y=0;verticalVelocity=0;grounded=true}else if(myMesh)myMesh.position.y=y;}}
-if(myMesh){myMesh.position.x=self.x;myMesh.position.z=self.z;myMesh.rotation.y=self.rot}
+if(myMesh){myMesh.position.x=self.x;myMesh.position.z=self.z;myMesh.rotation.y=self.rot;animatePlayer(myMesh,t*.012,Math.min(1,Math.abs(speed)/5))}
+for(const m of others.values()){const moving=t-(m.userData.lastMoveAt||0)<420;animatePlayer(m,t*.012,moving?.72:0)}
 for(const v of traffic){
  if(v.axis===0){v.mesh.position.x+=v.speed*v.dir*dt;if(v.mesh.position.x>560)v.mesh.position.x=-560;if(v.mesh.position.x< -560)v.mesh.position.x=560;v.mesh.rotation.y=v.dir>0?Math.PI/2:-Math.PI/2;}
  else{v.mesh.position.z+=v.speed*v.dir*dt;if(v.mesh.position.z>560)v.mesh.position.z=-560;if(v.mesh.position.z< -560)v.mesh.position.z=560;}
