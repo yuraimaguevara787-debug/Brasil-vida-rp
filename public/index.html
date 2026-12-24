@@ -29,7 +29,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 </head>
 <body>
 <div id="game"></div>
-<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Crie sua conta ou entre para salvar seu personagem.</p><a id="googleLogin" class="google" href="/auth/google" style="display:none">Continuar com Google</a><a id="facebookLogin" class="facebook" href="/auth/facebook" style="display:none">Continuar com Facebook</a><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><button id="enter" style="width:100%;background:#b77c36">ENTRAR COMO VISITANTE</button><p id="loginInfo" class="small">Carregando opções de acesso...</p></div></div>
+<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Crie sua conta ou entre para salvar seu personagem.</p><a id="googleLogin" class="google" href="/auth/google" style="display:none">Continuar com Google</a><a id="facebookLogin" class="facebook" href="/auth/facebook" style="display:none">Continuar com Facebook</a><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><select id="gender" aria-label="Tipo de personagem" style="width:100%;margin:4px 0 10px"><option value="masculino">👨 Personagem masculino</option><option value="feminino">👩 Personagem feminino</option></select><button id="enter" style="width:100%;background:#b77c36">ENTRAR COMO VISITANTE</button><p id="loginInfo" class="small">Carregando opções de acesso...</p></div></div>
 <div id="hud">
  <div class="panel"><div class="brand">BRASIL VIDA RP</div><div class="small" id="status">Conectando...</div></div>
  <div id="right"><div class="panel"><b id="cash">R$ 500</b><div class="small" id="job">Desempregado</div></div><button id="jobsBtn">💼 Empregos</button><button id="logout" style="display:none">Sair</button></div>
@@ -138,7 +138,24 @@ for(let x=-520;x<=520;x+=35){palm(x,-550+(Math.random()-.5)*5);palm(x,550+(Math.
 // praça e ponto de ônibus
 box(8,.12,8,0xb7a98b,7,.12,4);box(2,2.5,1,0xe0c58f,7,1.4,4);
 const avatarGeo=new THREE.CapsuleGeometry(.48,.9,4,8);
-function makePlayer(p){const g=new THREE.Group();const body=new THREE.Mesh(avatarGeo,mat(p.color||0x4da3ff));body.position.y=1.15;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),mat(0xd6a57e));head.position.y=2;g.add(head);const tag=document.createElement("div");tag.textContent=p.name;tag.style.cssText="position:absolute;color:white;font:12px system-ui;text-shadow:0 1px 3px black;white-space:nowrap";return g}
+function makePlayer(p){
+ const g=new THREE.Group(),female=p.gender==="feminino";
+ const shirt=mat(p.color||0x4da3ff),pants=mat(female?0x49334f:0x28384b),skin=mat(0xc88f69),hair=mat(female?0x211b18:0x30241e),shoes=mat(0x17191d);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(female?.27:.34,female?.58:.68,4,8),shirt);torso.position.y=1.27;torso.scale.x=female?.92:1;torso.castShadow=true;g.add(torso);
+ const hips=new THREE.Mesh(new THREE.BoxGeometry(female?.58:.52,.28,.34),pants);hips.position.y=.78;g.add(hips);
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,3,7),shirt);arm.position.set(side*(female?.37:.42),1.24,0);arm.rotation.z=side*-.12;arm.castShadow=true;g.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,8,7),skin);hand.position.set(side*(female?.4:.45),.91,0);g.add(hand);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.53,3,7),pants);leg.position.set(side*.17,.39,0);leg.castShadow=true;g.add(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.25,.13,.38),shoes);foot.position.set(side*.17,.12,.07);g.add(foot);
+ }
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.285,12,10),skin);head.position.y=1.98;head.castShadow=true;g.add(head);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.292,12,8,0,Math.PI*2,0,Math.PI*.55),hair);cap.position.y=2.055;g.add(cap);
+ if(female){const backHair=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.42,4,7),hair);backHair.position.set(0,1.77,-.19);backHair.rotation.x=-.18;g.add(backHair);}
+ else{const sideHair=new THREE.Mesh(new THREE.BoxGeometry(.54,.1,.42),hair);sideHair.position.set(0,2.05,0);g.add(sideHair);}
+ g.userData.gender=p.gender||"masculino";
+ return g;
+}
 const self={x:0,z:8,rot:0,vehicle:false};let myMesh,others=new Map(),keys={},speed=0,verticalVelocity=0,grounded=true,cameraYaw=0,cameraPitch=0;
 const car=new THREE.Group();const chassis=new THREE.Mesh(new THREE.BoxGeometry(2,0.65,4),mat(0xc63e35));chassis.position.y=.7;car.add(chassis);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.6,.7,1.8),new THREE.MeshStandardMaterial({color:0x83b8c8,roughness:.18,metalness:.35}));cabin.position.set(0,1.35,-.2);car.add(cabin);const bumperMat=mat(0x252a2d),headlightMat=new THREE.MeshStandardMaterial({color:0xfff1c2,emissive:0xffd56a,emissiveIntensity:.55}),tailLightMat=new THREE.MeshStandardMaterial({color:0xb51f25,emissive:0x7d080c,emissiveIntensity:.4});const frontBumper=new THREE.Mesh(new THREE.BoxGeometry(2.08,.22,.18),bumperMat);frontBumper.position.set(0,.48,2.02);car.add(frontBumper);const rearBumper=frontBumper.clone();rearBumper.position.z=-2.02;car.add(rearBumper);for(const x of [-.68,.68]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.08),headlightMat);lamp.position.set(x,.88,2.03);car.add(lamp);const beam=new THREE.PointLight(0xffe6a8,0,32,2);beam.position.set(x,.82,2.25);car.add(beam);car.userData.headlamps??=[];car.userData.headlamps.push(beam);const tail=new THREE.Mesh(new THREE.BoxGeometry(.38,.2,.08),tailLightMat);tail.position.set(x,.88,-2.03);car.add(tail);const mirror=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,.32),bumperMat);mirror.position.set(x*1.28,1.35,.45);car.add(mirror)}for(let x of [-.85,.85])for(let z of [-1.25,1.25]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,12),mat(0x151515));wh.rotation.z=Math.PI/2;wh.position.set(x,.38,z);car.add(wh)}car.position.set(4,0,8);car.visible=true;scene.add(car);
 
@@ -172,7 +189,7 @@ let hasJoined=false,wantsJoin=false,activeTask=null,taskMarker=null;
 socket.on("connect",()=>{
  document.querySelector("#status").textContent=wantsJoin?"Reconectado • entrando...":"Conectado • pronto para entrar";
  document.querySelector("#enter").disabled=!!(authConfig.requireAuth&&!authUser);
- if(wantsJoin&&!hasJoined){socket.emit("join",{name:document.querySelector("#name").value.trim()||"Morador"});hasJoined=true;}
+ if(wantsJoin&&!hasJoined){socket.emit("join",{name:document.querySelector("#name").value.trim()||"Morador",gender:document.querySelector("#gender").value});hasJoined=true;}
 });
 socket.on("disconnect",()=>{
  document.querySelector("#status").textContent="Reconectando...";
@@ -192,7 +209,7 @@ socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.mone
 socket.on("taskStarted",task=>{activeTask=task;if(taskMarker)scene.remove(taskMarker);taskMarker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.35,8,32),new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6418,emissiveIntensity:.8}));ring.rotation.x=Math.PI/2;ring.position.y=.25;taskMarker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.55}));beam.position.y=2.8;taskMarker.add(beam);taskMarker.position.set(task.x,0,task.z);scene.add(taskMarker);document.querySelector("#work").textContent="✅ Concluir serviço";notice("Serviço iniciado! Vá até o marcador dourado.");});
 socket.on("taskCompleted",p=>{activeTask=null;if(taskMarker){scene.remove(taskMarker);taskMarker=null}document.querySelector("#work").textContent="📍 Iniciar serviço";document.querySelector("#cash").textContent="R$ "+p.money;notice("Serviço concluído! Você recebeu R$ "+p.reward+".");});
 socket.on("notice",notice);
-document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador";wantsJoin=true;if(!socket.connected)socket.connect();else{socket.emit("join",{name:n});hasJoined=true}document.querySelector("#login").style.display="none"};
+document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador",gender=document.querySelector("#gender").value;wantsJoin=true;if(!socket.connected)socket.connect();else{socket.emit("join",{name:n,gender});hasJoined=true}document.querySelector("#login").style.display="none"};
 document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel").style.display="block";
 document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
 document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});

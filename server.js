@@ -45,18 +45,20 @@ async function initializeDatabase() {
       z DOUBLE PRECISION NOT NULL DEFAULT 8,
       rot DOUBLE PRECISION NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      gender TEXT NOT NULL DEFAULT 'masculino',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE(provider, provider_id)
     )
   `);
+  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT 'masculino'");
   databaseReady = true;
 }
 
 function savePlayer(player) {
   if (!pool || !databaseReady || !player.accountId) return Promise.resolve();
   return pool.query(
-    "UPDATE players SET money=$1, job=$2, x=$3, z=$4, rot=$5, updated_at=NOW() WHERE id=$6",
-    [player.money, player.job, player.x, player.z, player.rot, player.accountId]
+    "UPDATE players SET money=$1, job=$2, x=$3, z=$4, rot=$5, gender=$6, updated_at=NOW() WHERE id=$7",
+    [player.money, player.job, player.x, player.z, player.rot, player.gender, player.accountId]
   );
 }
 
@@ -163,12 +165,14 @@ io.on("connection", socket => {
         x: saved ? Number(saved.x) : Math.random() * 8 - 4,
         z: saved ? Number(saved.z) : Math.random() * 8 - 4,
         rot: saved ? Number(saved.rot) : 0,
+        gender: saved?.gender || (raw?.gender === "feminino" ? "feminino" : "masculino"),
         color: ["#4da3ff", "#f0a34a", "#67cf91", "#bd8cff"][Math.floor(Math.random()*4)],
         money: saved ? saved.money : 500,
         job: saved ? saved.job : "Desempregado",
         vehicle: false, lastSaveAt: 0
       };
       players.set(socket.id, player);
+      if (account && !saved) await savePlayer(player);
       socket.emit("welcome", { self: player, players: [...players.values()] });
       socket.broadcast.emit("playerJoined", player);
     } catch (error) {
