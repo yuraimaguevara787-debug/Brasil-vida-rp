@@ -1,6 +1,9 @@
 package com.example.riorisecontrol
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -23,16 +26,27 @@ private val Panel = Color(0xFF1B2430)
 private val Green = Color(0xFF39D98A)
 
 class MainActivity : ComponentActivity() {
+    private fun connectionStatus(): String {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return "Sem conexão ativa"
+        val capabilities = manager.getNetworkCapabilities(network)
+            ?: return "Conexão indisponível"
+        return when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Conectado via Wi-Fi"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Conectado via dados móveis"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Conectado via Ethernet"
+            else -> "Conectado (tipo de rede desconhecido)"
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("control_settings", MODE_PRIVATE)
         setContent {
             val labels = listOf(
-                "Auto Farm — tarefas próprias/autorizadas",
-                "Auto Coleta — ambiente de teste",
-                "Auto Click — fora do Rio Rise",
-                "Lembretes de missões",
-                "Alertas de segurança da conta"
+                "Lembretes de tarefas próprias",
+                "Alertas de segurança da conta",
+                "Avisos de conexão instável"
             )
             val states = remember {
                 mutableStateListOf<Boolean>().apply {
@@ -40,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var overlayStatus by remember { mutableStateOf("Painel flutuante desligado") }
+            var networkStatus by remember { mutableStateOf("Toque em verificar para testar a conexão") }
             MaterialTheme(colorScheme = darkColorScheme(
                 background = Bg, surface = Panel, primary = Green,
                 onBackground = Color.White, onSurface = Color.White
@@ -57,11 +72,11 @@ class MainActivity : ComponentActivity() {
                                 fontWeight = FontWeight.Bold)
                         }
                         Surface(color = Color(0xFF173B2D), shape = RoundedCornerShape(50)) {
-                            Text("V1.1", Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            Text("V1.2", Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                 color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Text("FERRAMENTAS E PREFERÊNCIAS", color = Color(0xFF9AA8B8),
+                    Text("PREFERÊNCIAS DO APLICATIVO", color = Color(0xFF9AA8B8),
                         fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     labels.forEachIndexed { index, label ->
                         Surface(color = Panel, shape = RoundedCornerShape(15.dp)) {
@@ -73,6 +88,18 @@ class MainActivity : ComponentActivity() {
                                     states[index] = it
                                     prefs.edit().putBoolean("option_$index", it).apply()
                                 })
+                            }
+                        }
+                    }
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("MONITOR DE CONEXÃO", color = Green, fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp)
+                            Text(networkStatus, color = Color(0xFFB7C2D0), fontSize = 12.sp)
+                            Button(onClick = { networkStatus = connectionStatus() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                                Text("Verificar conexão", color = Color(0xFF07130D))
                             }
                         }
                     }
@@ -105,12 +132,12 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.weight(1f))
                     Surface(color = Color(0xFF332B1C), shape = RoundedCornerShape(12.dp)) {
                         Text(
-                            "A bolha é apenas visual. Este app não controla o Rio Rise, " +
-                                "não injeta comandos e não contorna o anti-cheat.",
+                            "Este app salva preferências e verifica a conexão do aparelho. " +
+                                "Não controla o Rio Rise, não injeta comandos e não contorna o anti-cheat.",
                             Modifier.padding(13.dp), color = Color(0xFFFFD58A), fontSize = 11.sp
                         )
                     }
-                    Text("Preferências salvas neste aparelho", color = Color(0xFF718096),
+                    Text("Configurações salvas neste aparelho", color = Color(0xFF718096),
                         modifier = Modifier.align(Alignment.CenterHorizontally), fontSize = 11.sp)
                 }
             }
