@@ -15,6 +15,7 @@ const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 io.on("connection", socket => {
   socket.on("join", raw => {
+    if (players.has(socket.id)) return;
     const name = String(raw?.name || "Visitante").replace(/[<>]/g, "").slice(0, 16) || "Visitante";
     const player = {
       id: socket.id, name, x: Math.random() * 8 - 4, z: Math.random() * 8 - 4,
@@ -49,6 +50,12 @@ io.on("connection", socket => {
   socket.on("earn", () => {
     const p = players.get(socket.id);
     if (!p) return;
+    const now = Date.now();
+    if (p.lastEarnAt && now - p.lastEarnAt < 10000) {
+      socket.emit("notice", "Aguarde alguns segundos para receber outro pagamento.");
+      return;
+    }
+    p.lastEarnAt = now;
     p.money += 50;
     socket.emit("profile", {money:p.money, job:p.job});
     socket.emit("notice", "Trabalho concluído! Você recebeu R$ 50.");
