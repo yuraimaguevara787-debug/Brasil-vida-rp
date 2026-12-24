@@ -9,12 +9,14 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, "public")));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, game: "Brasil Vida RP" }));
 
 const players = new Map();
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 io.on("connection", socket => {
   socket.on("join", raw => {
+    if (players.has(socket.id)) return;
     const name = String(raw?.name || "Visitante").replace(/[<>]/g, "").slice(0, 16) || "Visitante";
     const player = {
       id: socket.id, name, x: Math.random() * 8 - 4, z: Math.random() * 8 - 4,
@@ -29,8 +31,8 @@ io.on("connection", socket => {
   socket.on("move", data => {
     const p = players.get(socket.id);
     if (!p || !data) return;
-    p.x = clamp(Number(data.x) || 0, -95, 95);
-    p.z = clamp(Number(data.z) || 0, -95, 95);
+    p.x = clamp(Number(data.x) || 0, -570, 570);
+    p.z = clamp(Number(data.z) || 0, -570, 570);
     p.rot = Number(data.rot) || 0;
     p.vehicle = !!data.vehicle;
     socket.broadcast.emit("playerMoved", p);
@@ -49,9 +51,19 @@ io.on("connection", socket => {
   socket.on("earn", () => {
     const p = players.get(socket.id);
     if (!p) return;
+    if (p.job === "Desempregado") {
+      socket.emit("notice", "Escolha um emprego antes de trabalhar.");
+      return;
+    }
+    const now = Date.now();
+    if (p.lastEarnAt && now - p.lastEarnAt < 15000) {
+      socket.emit("notice", "Aguarde para concluir outro serviço.");
+      return;
+    }
+    p.lastEarnAt = now;
     p.money += 50;
     socket.emit("profile", {money:p.money, job:p.job});
-    socket.emit("notice", "Trabalho concluído! Você recebeu R$ 50.");
+    socket.emit("notice", "Serviço concluído! Você recebeu R$ 50.");
   });
 
   socket.on("disconnect", () => {

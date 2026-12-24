@@ -1,0 +1,20 @@
+name: Validate game
+on:
+  push:
+    branches: [main, feature/mundo-aberto-3d]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server syntax
+        run: node --check server.js
+      - name: Check browser game syntax
+        run: |
+          sed -n '/<script type="module">/,/<\/script>/p' public/index.html | sed '1d;$d' > /tmp/game.mjs
+          node --check /tmp/game.mjs
