@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private val Bg = Color(0xFF10151D)
 private val Panel = Color(0xFF1B2430)
@@ -59,6 +60,28 @@ class MainActivity : ComponentActivity() {
             var networkStatus by remember { mutableStateOf("Toque em verificar para testar a conexão") }
             var deliveryActive by remember { mutableStateOf(prefs.getBoolean("delivery_active", false)) }
             var deliveryCount by remember { mutableIntStateOf(prefs.getInt("delivery_count", 0)) }
+            var routeStep by remember { mutableIntStateOf(prefs.getInt("route_step", 0)) }
+            var deliveryEarnings by remember { mutableIntStateOf(prefs.getInt("delivery_earnings", 0)) }
+            val routeStops = listOf("Retirar pedido no restaurante", "Seguir pela avenida principal", "Chegar ao bairro do cliente", "Entregar pedido ao cliente")
+
+            LaunchedEffect(deliveryActive) {
+                while (deliveryActive) {
+                    delay(2500)
+                    if (deliveryActive) {
+                        if (routeStep >= routeStops.lastIndex) {
+                            deliveryCount += 1
+                            deliveryEarnings += 25
+                            routeStep = 0
+                            prefs.edit().putInt("delivery_count", deliveryCount)
+                                .putInt("delivery_earnings", deliveryEarnings)
+                                .putInt("route_step", routeStep).apply()
+                        } else {
+                            routeStep += 1
+                            prefs.edit().putInt("route_step", routeStep).apply()
+                        }
+                    }
+                }
+            }
 
             MaterialTheme(colorScheme = darkColorScheme(
                 background = Bg, surface = Panel, primary = Green,
@@ -84,45 +107,57 @@ class MainActivity : ComponentActivity() {
 
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("MODO ENTREGADOR", color = Green, fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp)
-                            Text("Acompanhe suas entregas manualmente. O painel não executa ações dentro do jogo.",
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("SIMULADOR DE ENTREGAS AUTOMÁTICAS", color = Green,
+                                fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("O entregador virtual percorre uma rota demonstrativa e conclui pedidos dentro deste simulador independente.",
                                 color = Color(0xFFB7C2D0), fontSize = 12.sp)
-                            Text("Entregas concluídas nesta sessão: $deliveryCount",
+                            Text("Próxima etapa: ${routeStops[routeStep]}",
                                 color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (deliveryActive) "Status: entrega em andamento"
-                                else "Status: aguardando próxima entrega",
-                                color = if (deliveryActive) Green else Color(0xFFB7C2D0),
-                                fontSize = 12.sp
+                            LinearProgressIndicator(
+                                progress = { (routeStep + 1) / routeStops.size.toFloat() },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Green,
+                                trackColor = Color(0xFF354252)
                             )
-                            if (!deliveryActive) {
-                                Button(onClick = {
-                                    deliveryActive = true
-                                    prefs.edit().putBoolean("delivery_active", true).apply()
-                                }, modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                                    Text("Iniciar acompanhamento", color = Color(0xFF07130D))
+                            Text(if (deliveryActive) "BOT: executando rota simulada…" else "BOT: pausado",
+                                color = if (deliveryActive) Green else Color(0xFFB7C2D0),
+                                fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("Entregas", color = Color(0xFF9AA8B8), fontSize = 11.sp)
+                                    Text("$deliveryCount", color = Color.White, fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold)
                                 }
-                            } else {
-                                Button(onClick = {
-                                    deliveryActive = false
-                                    deliveryCount += 1
-                                    prefs.edit().putBoolean("delivery_active", false)
-                                        .putInt("delivery_count", deliveryCount).apply()
-                                }, modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                                    Text("Confirmar entrega concluída", color = Color(0xFF07130D))
+                                Column {
+                                    Text("Ganhos fictícios", color = Color(0xFF9AA8B8), fontSize = 11.sp)
+                                    Text("R$ $deliveryEarnings", color = Green, fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold)
                                 }
+                            }
+                            Button(onClick = {
+                                deliveryActive = !deliveryActive
+                                prefs.edit().putBoolean("delivery_active", deliveryActive).apply()
+                            }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                                Text(if (deliveryActive) "Pausar bot" else "Iniciar bot de entregas",
+                                    color = Color(0xFF07130D))
                             }
                             OutlinedButton(onClick = {
                                 deliveryActive = false
-                                deliveryCount = 0
+                                routeStep = 0
                                 prefs.edit().putBoolean("delivery_active", false)
-                                    .putInt("delivery_count", 0).apply()
+                                    .putInt("route_step", 0).apply()
                             }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Reiniciar contador")
+                                Text("Parar e voltar ao início da rota")
+                            }
+                            OutlinedButton(onClick = {
+                                deliveryCount = 0
+                                deliveryEarnings = 0
+                                prefs.edit().putInt("delivery_count", 0)
+                                    .putInt("delivery_earnings", 0).apply()
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Zerar estatísticas")
                             }
                         }
                     }
@@ -182,8 +217,8 @@ class MainActivity : ComponentActivity() {
                     }
                     Surface(color = Color(0xFF332B1C), shape = RoundedCornerShape(12.dp)) {
                         Text(
-                            "Este app acompanha entregas por confirmação manual, salva preferências e verifica a conexão. " +
-                                "Não controla o Rio Rise, não executa entregas no jogo e não contorna o anti-cheat.",
+                            "O bot realiza apenas uma simulação autônoma de rotas e entregas fictícias dentro deste aplicativo. " +
+                                "Não controla o Rio Rise nem interage com outros jogos.",
                             Modifier.padding(13.dp), color = Color(0xFFFFD58A), fontSize = 11.sp
                         )
                     }
