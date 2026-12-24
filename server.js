@@ -155,17 +155,28 @@ io.on("connection", socket => {
     }
     try {
       let saved = null;
+      const requestedName = String(raw?.name || "Visitante").replace(/[<>]/g, "").slice(0, 16) || "Visitante";
+      const requestedGender = raw?.gender === "feminino" ? "feminino" : "masculino";
       if (account && pool) {
         const result = await pool.query("SELECT * FROM players WHERE id=$1", [account.id]);
         saved = result.rows[0] || null;
+      } else if (pool && databaseReady && socket.request.sessionID) {
+        const result = await pool.query(
+          `INSERT INTO players(provider, provider_id, name, gender)
+           VALUES('guest', $1, $2, $3)
+           ON CONFLICT(provider, provider_id) DO UPDATE SET updated_at=NOW()
+           RETURNING *`,
+          [socket.request.sessionID, requestedName, requestedGender]
+        );
+        saved = result.rows[0] || null;
       }
-      const name = saved?.name || account?.name || String(raw?.name || "Visitante").replace(/[<>]/g, "").slice(0, 16) || "Visitante";
+      const name = saved?.name || account?.name || requestedName;
       const player = {
-        id: socket.id, accountId: account?.id || null, name,
+        id: socket.id, accountId: account?.id || saved?.id || null, name,
         x: saved ? Number(saved.x) : Math.random() * 8 - 4,
         z: saved ? Number(saved.z) : Math.random() * 8 - 4,
         rot: saved ? Number(saved.rot) : 0,
-        gender: saved?.gender || (raw?.gender === "feminino" ? "feminino" : "masculino"),
+        gender: saved?.gender || requestedGender,
         color: ["#4da3ff", "#f0a34a", "#67cf91", "#bd8cff"][Math.floor(Math.random()*4)],
         money: saved ? saved.money : 500,
         job: saved ? saved.job : "Desempregado",
