@@ -40,7 +40,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 <button data-job="Entregador">📦 Entregador</button><button data-job="Motorista">🚕 Motorista</button><button data-job="Mecânico">🔧 Mecânico</button><button data-job="Policial">🚓 Policial</button><button data-job="Médico">🚑 Médico</button><button id="closeJobs" style="background:#6d3940">Fechar</button></div>
 <div id="bottom">
  <div id="controls"><span></span><button data-key="up">▲</button><span></span><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
- <div id="actions"><button id="vehicle">🚗 Entrar no veículo</button><button id="vehicleType">🚘 Modelo: carro</button><button id="house">🏠 Entrar em casa</button><button id="work">📍 Iniciar serviço</button><button class="hold" data-hold="sprint">🏃 Correr</button><button class="hold" data-hold="jump">⬆ Pular</button></div>
+ <div id="actions"><button id="vehicle">🚗 Entrar no veículo</button><button id="vehicleType">🚘 Modelo: carro</button><button id="house">🏠 Entrar em casa/prédio</button><button id="work">📍 Iniciar serviço</button><button class="hold" data-hold="sprint">🏃 Correr</button><button class="hold" data-hold="jump">⬆ Pular</button></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
@@ -58,7 +58,9 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(1180,1180),mat(0x78915c));gr
 const beachMat=mat(0xd8c18b);
 for(const edge of [-1,1]){const beach=new THREE.Mesh(new THREE.PlaneGeometry(1180,24),beachMat);beach.rotation.x=-Math.PI/2;beach.position.set(0,.015,edge*570);scene.add(beach);}
 function box(w,h,d,color,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+const enterableBuildings=[];
 function building(x,z,w,d,h,color){
+  enterableBuildings.push({x,z,w,d,h,interior:null});
   box(w,h,d,color,x,h/2,z);
   box(w*.84,.32,d*.84,0x35434a,x,h+.16,z);
   const glass=new THREE.MeshStandardMaterial({color:0x527d8c,roughness:.24,metalness:.28});
@@ -324,8 +326,39 @@ document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel
 document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
 document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});
 document.querySelector("#work").onclick=()=>{if(activeTask)socket.emit("completeJob");else socket.emit("startJob")};
-document.querySelector("#house").onclick=()=>{if(!hasJoined){notice("Entre na cidade primeiro.");return}if(self.vehicle){notice("Saia do veículo antes de entrar em casa.");return}if(!insideHouse){if(Math.hypot(self.x-houseDoor.x,self.z-houseDoor.z)>13){notice("Aproxime-se da porta da casa para entrar.");return}insideHouse=true;self.x=homeInterior.x;self.z=homeInterior.z+7;notice("Você entrou em casa.");document.querySelector("#house").textContent="🚪 Sair de casa";}else{insideHouse=false;self.x=houseDoor.x;self.z=houseDoor.z+3;notice("Você saiu de casa.");document.querySelector("#house").textContent="🏠 Entrar em casa";}if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.visible=true;}speed=0;socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:false,vehicleType});};
-let insideHouse=false;
+let insideHouse=false,activeBuilding=null,buildingReturn=null;
+function createBuildingInterior(b,index){
+ if(b.interior)return b.interior;
+ const ix=1800+(index%30)*34,iz=1800+Math.floor(index/30)*34;
+ const w=18,h=5,d=18;
+ box(w,.35,d,0x9a846e,ix,.05,iz);
+ box(w,h,.35,0xe5d8c4,ix,2.5,iz-d/2);
+ box(w,h,.35,0xe5d8c4,ix,2.5,iz+d/2);
+ box(.35,h,d,0xe5d8c4,ix-w/2,2.5,iz);
+ box(.35,h,d,0xe5d8c4,ix+w/2,2.5,iz);
+ box(5,.45,2.2,b.h>18?0x514d59:0x684c37,ix-4,.65,iz-3);
+ box(1.1,1.5,1.1,0x9a7651,ix+5,.85,iz+3);
+ box(3,1.7,.18,0x4e7180,ix,2,iz-d/2+.2);
+ const exit=new THREE.Mesh(new THREE.TorusGeometry(1.7,.16,8,24),new THREE.MeshStandardMaterial({color:0xffd36e,emissive:0x9b6418,emissiveIntensity:.7}));
+ exit.rotation.x=Math.PI/2;exit.position.set(ix,.35,iz+6);scene.add(exit);
+ b.interior={x:ix,z:iz+6};return b.interior;
+}
+document.querySelector("#house").onclick=()=>{
+ if(!hasJoined){notice("Entre na cidade primeiro.");return}
+ if(self.vehicle){notice("Saia do veículo antes de entrar.");return}
+ if(!insideHouse){
+  let nearest=null,dist=Infinity;
+  enterableBuildings.forEach((b,i)=>{const d=Math.hypot(self.x-b.x,self.z-(b.z+b.d/2));if(d<dist){dist=d;nearest={b,i}}});
+  if(!nearest||dist>Math.max(14,nearest.b.w*.65)){notice("Aproxime-se da entrada de uma casa ou prédio.");return}
+  activeBuilding=nearest.b;buildingReturn={x:self.x,z:self.z};const room=createBuildingInterior(activeBuilding,nearest.i);
+  insideHouse=true;self.x=room.x;self.z=room.z;notice("Você entrou no imóvel.");document.querySelector("#house").textContent="🚪 Sair do imóvel";
+ }else{
+  insideHouse=false;self.x=buildingReturn?.x??houseDoor.x;self.z=buildingReturn?.z??houseDoor.z+3;
+  activeBuilding=null;notice("Você saiu do imóvel.");document.querySelector("#house").textContent="🏠 Entrar em casa/prédio";
+ }
+ if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.visible=true;}
+ speed=0;socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:false,vehicleType});
+};
 document.querySelector("#vehicleType").onclick=()=>{if(self.vehicle){notice("Saia do veículo para trocar o modelo.");return}const types=["car","moto","truck"],labels={car:"carro",moto:"moto",truck:"caminhão"};vehicleType=types[(types.indexOf(vehicleType)+1)%types.length];const pos=car.position.clone(),rot=car.rotation.y;scene.remove(car);car=buildVehicle(vehicleType);car.position.copy(pos);car.rotation.y=rot;scene.add(car);document.querySelector("#vehicleType").textContent="🚘 Modelo: "+labels[vehicleType];document.querySelector("#vehicle").textContent="🚗 Entrar no "+labels[vehicleType];notice("Veículo selecionado: "+labels[vehicleType]);};
  document.querySelector("#vehicle").onclick=()=>{if(!self.vehicle){const distance=Math.hypot(self.x-car.position.x,self.z-car.position.z);if(distance>6){notice("Aproxime-se do carro para entrar.");return}self.vehicle=true;self.x=car.position.x;self.z=car.position.z;if(myMesh)myMesh.visible=false;car.visible=true;notice("Você entrou no carro.")}else{self.vehicle=false;speed=0;self.x=car.position.x+Math.sin(self.rot)*3;self.z=car.position.z+Math.cos(self.rot)*3;if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.visible=true}car.visible=true;notice("Você saiu do carro.")}document.querySelector("#vehicle").textContent=self.vehicle?"🚶 Sair do veículo":"🚗 Entrar no "+({car:"carro",moto:"moto",truck:"caminhão"}[vehicleType]||"veículo")};
 document.querySelectorAll("[data-key],[data-hold]").forEach(b=>{let k=b.dataset.key||b.dataset.hold;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;b.setPointerCapture?.(e.pointerId)});["pointerup","pointerleave","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
