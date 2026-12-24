@@ -152,7 +152,9 @@ for(let i=0;i<14;i++){
 }
 function addRemote(p){if(p.id===socket.id)return;let m=makePlayer(p);m.position.set(p.x,0,p.z);scene.add(m);others.set(p.id,m)}
 function notice(t){let f=document.querySelector("#feed");f.textContent=t;setTimeout(()=>{if(f.textContent===t)f.textContent=""},3500)}
-let hasJoined=false;\nsocket.on("connect",()=>{document.querySelector("#status").textContent="Conectado • pronto para entrar";document.querySelector("#enter").disabled=false;});\nsocket.on("disconnect",()=>{document.querySelector("#status").textContent="Reconectando...";document.querySelector("#enter").disabled=true;hasJoined=false;});
+let hasJoined=false;
+socket.on("connect",()=>{document.querySelector("#status").textContent="Conectado • pronto para entrar";document.querySelector("#enter").disabled=false;});
+socket.on("disconnect",()=>{document.querySelector("#status").textContent="Reconectando...";document.querySelector("#enter").disabled=true;hasJoined=false;});
 
 socket.on("welcome",d=>{self.x=d.self.x;self.z=d.self.z;d.players.forEach(addRemote);myMesh=makePlayer(d.self);scene.add(myMesh);document.querySelector("#status").textContent="Online • "+Math.max(0,d.players.length-1)+" outro(s) na cidade";document.querySelector("#cash").textContent="R$ "+d.self.money;document.querySelector("#job").textContent=d.self.job});
 socket.on("playerJoined",p=>{addRemote(p);notice(p.name+" entrou na cidade.")});
