@@ -16,6 +16,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 #controls button{height:43px;font-size:18px;background:#17283ddd;border:1px solid #ffffff33}
 #actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:end;max-width:60%}
 #actions button{background:#a56c2d}#actions button.hold{background:#315d79;touch-action:none}#feed{position:fixed;left:10px;top:90px;max-width:75%;font-size:12px;text-shadow:0 1px 3px #000}
+#chatPanel{position:fixed;left:10px;bottom:165px;width:min(310px,48vw);z-index:3;display:flex;flex-direction:column;gap:6px;background:#101a2bd9;border:1px solid #ffffff35;border-radius:12px;padding:8px;backdrop-filter:blur(8px)}#chatMessages{height:112px;overflow:auto;font-size:12px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}#chatForm{display:flex;gap:5px}#chatInput{min-width:0;flex:1;padding:8px;background:#243b53;color:white;border:1px solid #ffffff30;border-radius:8px}#chatForm button{padding:8px 10px;background:#a56c2d}@media(max-width:600px){#chatPanel{left:7px;bottom:158px;width:min(260px,54vw);padding:6px}#chatMessages{height:84px;font-size:11px}#chatInput{font-size:12px}}
 #minimap{position:fixed;right:10px;bottom:105px;width:142px;height:142px;border:2px solid #ffffffaa;border-radius:12px;background:#101a2bdd;box-shadow:0 4px 18px #0008;pointer-events:none}
 #minimap canvas{width:100%;height:100%;border-radius:10px}
 @media(max-width:600px){#minimap{width:112px;height:112px;right:8px;bottom:112px}}
@@ -34,7 +35,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
  <div class="panel"><div class="brand">BRASIL VIDA RP</div><div class="small" id="status">Conectando...</div></div>
  <div id="right"><div class="panel"><b id="cash">R$ 500</b><div class="small" id="job">Desempregado</div></div><button id="jobsBtn">💼 Empregos</button><button id="logout" style="display:none">Sair</button></div>
 </div>
-<div id="feed"></div><div id="minimap"><canvas id="mapCanvas" width="280" height="280"></canvas></div>
+<div id="feed"></div><section id="chatPanel" aria-label="Chat online"><div class="small"><b>CHAT DA CIDADE</b></div><div id="chatMessages" aria-live="polite"><div class="small">Converse com outros jogadores online.</div></div><form id="chatForm"><input id="chatInput" maxlength="180" autocomplete="off" placeholder="Digite uma mensagem..."><button type="submit">Enviar</button></form></section><div id="minimap"><canvas id="mapCanvas" width="280" height="280"></canvas></div>
 <div id="jobPanel" class="panel"><b>Central de empregos</b><p class="small">Escolha uma profissão para seu personagem.</p>
 <button data-job="Entregador">📦 Entregador</button><button data-job="Motorista">🚕 Motorista</button><button data-job="Mecânico">🔧 Mecânico</button><button data-job="Policial">🚓 Policial</button><button data-job="Médico">🚑 Médico</button><button id="closeJobs" style="background:#6d3940">Fechar</button></div>
 <div id="bottom">
@@ -217,6 +218,8 @@ socket.on("disconnect",()=>{
 
 socket.on("welcome",d=>{self.x=d.self.x;self.z=d.self.z;d.players.forEach(addRemote);myMesh=makePlayer(d.self);scene.add(myMesh);document.querySelector("#status").textContent="Online • "+Math.max(0,d.players.length-1)+" outro(s) na cidade";document.querySelector("#cash").textContent="R$ "+d.self.money;document.querySelector("#job").textContent=d.self.job});
 socket.on("playerJoined",p=>{addRemote(p);notice(p.name+" entrou na cidade.")});
+socket.on("chatMessage",message=>{const list=document.querySelector("#chatMessages");const row=document.createElement("div");const time=new Date(message.at||Date.now()).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});row.textContent=`[${time}] ${message.name}: ${message.text}`;list.appendChild(row);while(list.children.length>45)list.removeChild(list.firstChild);list.scrollTop=list.scrollHeight;});
+document.querySelector("#chatForm").addEventListener("submit",event=>{event.preventDefault();const input=document.querySelector("#chatInput");const text=input.value.trim();if(!text)return;if(!socket.connected||!hasJoined){notice("Entre na cidade para conversar.");return;}socket.emit("chatMessage",text);input.value="";input.focus();});
 socket.on("playerMoved",p=>{
  let m=others.get(p.id);if(!m)return;
  const moved=Math.hypot(m.position.x-p.x,m.position.z-p.z)>.035;
