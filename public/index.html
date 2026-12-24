@@ -108,6 +108,52 @@ const road=box(22,.09,1120,0x343b43,0,.04,0);
 for(let x=-520;x<=520;x+=130)box(13,.08,1120,0x343b43,x,.035,0);
 for(let z=-520;z<=520;z+=130)box(1120,.08,13,0x343b43,0,.035,z);
 for(let z=-540;z<=540;z+=18)box(.22,.1,7,0xf4e3a2,0,.12,z);
+
+// Regiões originais do mundo aberto: três grandes cidades conectadas por rodovias.
+function roadStrip(x,z,w,d,color=0x343b43){const r=new THREE.Mesh(new THREE.BoxGeometry(w,.1,d),mat(color));r.position.set(x,.055,z);scene.add(r);return r;}
+function citySign(label,x,z,color){
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="#101a2be8";ctx.fillRect(0,0,512,128);
+ ctx.strokeStyle="#f4c56b";ctx.lineWidth=8;ctx.strokeRect(5,5,502,118);
+ ctx.fillStyle="#ffffff";ctx.font="bold 48px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,256,66);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(30,7.5),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide}));
+ sign.position.set(x,15,z);sign.rotation.y=Math.PI;scene.add(sign);
+ const pole=box(.5,12,.5,color,x,6,z);pole.castShadow=false;
+}
+function landmark(x,z,w,h,d,color){
+ const b=box(w,h,d,color,x,h/2,z);
+ const roof=box(w*1.08,1.2,d*1.08,0x303a42,x,h+.6,z);
+ return b;
+}
+// Los Santos: centro urbano e distrito residencial no quadrante oeste.
+citySign("LOS SANTOS",-300, -28,0xd5a85a);
+landmark(-300,-115,48,34,38,0x9b9b91); // prefeitura
+landmark(-390,105,58,19,42,0xc5a16d); // mercado
+// San Fierro: setor costeiro e industrial ao norte/leste.
+citySign("SAN FIERRO",270,-330,0x73b6c7);
+landmark(270,-410,66,25,48,0x788d9a);
+landmark(390,-300,42,18,35,0x9a8066);
+// Las Venturas: avenida de hotéis e cassinos no sudeste.
+citySign("LAS VENTURAS",300,330,0xe4bd58);
+landmark(300,245,54,42,34,0xc7a65c);
+landmark(390,350,38,30,28,0x9d6d63);
+for(let x=250;x<=410;x+=42){const lamp=box(.45,10,.45,0x34383d,x,5,290);box(2,.18,1.2,0xffe5a0,x,10.1,290);}
+// Rodovia de ligação entre as três regiões.
+roadStrip(-30,-175,18,760,0x292f35);roadStrip(115,-30,720,18,0x292f35);
+for(let z=-520;z<=180;z+=22)box(.22,.12,8,0xf2dca0,-30,.16,z);
+for(let x=-210;x<=450;x+=22)box(8,.12,.22,0xf2dca0,x,.16,-30);
+// Ponte costeira com pilares e guarda-corpos.
+roadStrip(0,-250,38,150,0x4a5055);
+for(let z=-320;z<=-180;z+=35){box(3,12,3,0x737b80,-18,6,z);box(3,12,3,0x737b80,18,6,z);}
+box(1.2,2,150,0xc4cbd0,-18,3,-250);box(1.2,2,150,0xc4cbd0,18,3,-250);
+// Aeroporto regional: pista, faixas e terminal.
+roadStrip(-405,-405,150,32,0x292f35);
+for(let x=-465;x<=-345;x+=24)box(2,.14,3,0xffffff,x,.18,-405);
+landmark(-500,-360,46,14,28,0x87969b);
+// Porto e docas no litoral leste.
+for(let z=-120;z<=120;z+=55){box(34,1.2,12,0x765b43,535,0,z);box(4,8,4,0x52636a,520,4,z);}
+
 for(let x=-520;x<=520;x+=130)for(let z=-520;z<=520;z+=130){
   // Praças e quadras residenciais distribuídas por setores.
   const cx=x+52,cz=z+52;
