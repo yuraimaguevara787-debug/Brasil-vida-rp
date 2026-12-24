@@ -29,7 +29,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 </head>
 <body>
 <div id="game"></div>
-<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Crie sua conta ou entre para salvar seu personagem.</p><a id="googleLogin" class="google" href="/auth/google" style="display:none">Continuar com Google</a><a id="facebookLogin" class="facebook" href="/auth/facebook" style="display:none">Continuar com Facebook</a><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><button id="enter" style="width:100%;background:#b77c36">ENTRAR COMO VISITANTE</button><p id="loginInfo" class="small">Carregando opções de acesso...</p></div></div>
+<div id="login"><div class="panel"><div style="font-size:42px">🇧🇷</div><div class="brand" style="font-size:25px">BRASIL VIDA RP</div><p>Crie sua conta ou entre para salvar seu personagem.</p><a id="googleLogin" class="google" href="/auth/google" style="display:none">Continuar com Google</a><a id="facebookLogin" class="facebook" href="/auth/facebook" style="display:none">Continuar com Facebook</a><input id="name" maxlength="16" placeholder="Seu nome no jogo" value="Morador"><select id="gender" aria-label="Tipo de personagem" style="width:100%;margin:4px 0 10px"><option value="masculino">👨 Personagem masculino</option><option value="feminino">👩 Personagem feminino</option></select><button id="enter" style="width:100%;background:#b77c36">ENTRAR COMO VISITANTE</button><p id="loginInfo" class="small">Carregando opções de acesso...</p></div></div>
 <div id="hud">
  <div class="panel"><div class="brand">BRASIL VIDA RP</div><div class="small" id="status">Conectando...</div></div>
  <div id="right"><div class="panel"><b id="cash">R$ 500</b><div class="small" id="job">Desempregado</div></div><button id="jobsBtn">💼 Empregos</button><button id="logout" style="display:none">Sair</button></div>
@@ -172,7 +172,7 @@ let hasJoined=false,wantsJoin=false,activeTask=null,taskMarker=null;
 socket.on("connect",()=>{
  document.querySelector("#status").textContent=wantsJoin?"Reconectado • entrando...":"Conectado • pronto para entrar";
  document.querySelector("#enter").disabled=!!(authConfig.requireAuth&&!authUser);
- if(wantsJoin&&!hasJoined){socket.emit("join",{name:document.querySelector("#name").value.trim()||"Morador"});hasJoined=true;}
+ if(wantsJoin&&!hasJoined){socket.emit("join",{name:document.querySelector("#name").value.trim()||"Morador",gender:document.querySelector("#gender").value});hasJoined=true;}
 });
 socket.on("disconnect",()=>{
  document.querySelector("#status").textContent="Reconectando...";
@@ -192,7 +192,7 @@ socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.mone
 socket.on("taskStarted",task=>{activeTask=task;if(taskMarker)scene.remove(taskMarker);taskMarker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.35,8,32),new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6418,emissiveIntensity:.8}));ring.rotation.x=Math.PI/2;ring.position.y=.25;taskMarker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.55}));beam.position.y=2.8;taskMarker.add(beam);taskMarker.position.set(task.x,0,task.z);scene.add(taskMarker);document.querySelector("#work").textContent="✅ Concluir serviço";notice("Serviço iniciado! Vá até o marcador dourado.");});
 socket.on("taskCompleted",p=>{activeTask=null;if(taskMarker){scene.remove(taskMarker);taskMarker=null}document.querySelector("#work").textContent="📍 Iniciar serviço";document.querySelector("#cash").textContent="R$ "+p.money;notice("Serviço concluído! Você recebeu R$ "+p.reward+".");});
 socket.on("notice",notice);
-document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador";wantsJoin=true;if(!socket.connected)socket.connect();else{socket.emit("join",{name:n});hasJoined=true}document.querySelector("#login").style.display="none"};
+document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador",gender=document.querySelector("#gender").value;wantsJoin=true;if(!socket.connected)socket.connect();else{socket.emit("join",{name:n,gender});hasJoined=true}document.querySelector("#login").style.display="none"};
 document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel").style.display="block";
 document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
 document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});
