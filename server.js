@@ -48,7 +48,7 @@ io.on("connection", socket => {
     io.emit("notice", `${p.name} agora trabalha como ${job}.`);
   });
 
-  socket.on("earn", () => {
+  socket.on("startJob", () => {\n    const p = players.get(socket.id);\n    if (!p) return;\n    if (p.job === "Desempregado") { socket.emit("notice", "Escolha um emprego antes de iniciar um serviço."); return; }\n    if (p.activeTask) { socket.emit("notice", "Você já tem um serviço em andamento."); return; }\n    const destinations = [{x:260,z:130},{x:-260,z:260},{x:390,z:-260},{x:-390,z:-130},{x:130,z:390},{x:-130,z:-390},{x:0,z:520},{x:520,z:0}];\n    const target = destinations[Math.floor(Math.random() * destinations.length)];\n    p.activeTask = {...target, startedAt: Date.now()};\n    socket.emit("taskStarted", {x:target.x,z:target.z});\n  });\n\n  socket.on("completeJob", () => {\n    const p = players.get(socket.id);\n    if (!p || !p.activeTask) { socket.emit("notice", "Você não tem serviço ativo."); return; }\n    const task = p.activeTask;\n    if (Date.now() - task.startedAt < 8000) { socket.emit("notice", "Continue até o destino para concluir o serviço."); return; }\n    if (Math.hypot(p.x - task.x, p.z - task.z) > 14) { socket.emit("notice", "Você ainda está longe do destino."); return; }\n    p.activeTask = null;\n    const reward = 150; p.money += reward;\n    socket.emit("taskCompleted", {money:p.money,reward});\n    socket.emit("profile", {money:p.money,job:p.job});\n  });\n\n  socket.on("earn", () => {
     const p = players.get(socket.id);
     if (!p) return;
     if (p.job === "Desempregado") {
