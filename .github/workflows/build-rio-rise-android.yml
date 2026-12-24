@@ -3,7 +3,7 @@ name: Build Rio Rise Control APK
 on:
   workflow_dispatch:
   push:
-    branches: [android-control-panel]
+    branches: [main, android-control-panel]
     paths:
       - "android-control-panel/**"
       - ".github/workflows/build-rio-rise-android.yml"
