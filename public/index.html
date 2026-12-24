@@ -344,7 +344,7 @@ for(const p of walkers){
  p.mesh.rotation.y=p.angle;
 }
 if(self.vehicle){car.position.set(self.x,0,self.z);car.rotation.y=self.rot}
-if(t%100<18)socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:self.vehicle});
+if(t%100<18)socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:self.vehicle,vehicleType});
 if(taskMarker){const pulse=1+Math.sin(t*.004)*.12;taskMarker.scale.setScalar(pulse);}
 let target=self.vehicle?car.position: new THREE.Vector3(self.x,0,self.z);
 const followYaw=self.vehicle?self.rot:cameraYaw;let desired=new THREE.Vector3(target.x-Math.sin(followYaw)*8,5.5+cameraPitch*5,target.z-Math.cos(followYaw)*8);
