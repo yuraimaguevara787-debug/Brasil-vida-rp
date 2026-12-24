@@ -29,8 +29,8 @@ io.on("connection", socket => {
   socket.on("move", data => {
     const p = players.get(socket.id);
     if (!p || !data) return;
-    p.x = clamp(Number(data.x) || 0, -95, 95);
-    p.z = clamp(Number(data.z) || 0, -95, 95);
+    p.x = clamp(Number(data.x) || 0, -570, 570);
+    p.z = clamp(Number(data.z) || 0, -570, 570);
     p.rot = Number(data.rot) || 0;
     p.vehicle = !!data.vehicle;
     socket.broadcast.emit("playerMoved", p);
