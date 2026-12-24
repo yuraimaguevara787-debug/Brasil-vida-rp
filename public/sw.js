@@ -1,4 +1,4 @@
-const CACHE='brasil-vida-shell-v1';
+const CACHE='brasil-vida-shell-v2';
 const FILES=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
