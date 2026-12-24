@@ -180,7 +180,7 @@ io.on("connection", socket => {
         color: ["#4da3ff", "#f0a34a", "#67cf91", "#bd8cff"][Math.floor(Math.random()*4)],
         money: saved ? saved.money : 500,
         job: saved ? saved.job : "Desempregado",
-        vehicle: false, lastSaveAt: 0
+        vehicle: false, lastSaveAt: 0, lastMoveAt: Date.now()
       };
       players.set(socket.id, player);
       if (account && !saved) await savePlayer(player);
@@ -195,13 +195,32 @@ io.on("connection", socket => {
   socket.on("move", data => {
     const p = players.get(socket.id);
     if (!p || !data) return;
-    p.x = clamp(Number(data.x) || 0, -570, 570);
-    p.z = clamp(Number(data.z) || 0, -570, 570);
-    p.rot = Number(data.rot) || 0;
+
+    const nextX = Number(data.x);
+    const nextZ = Number(data.z);
+    const nextRot = Number(data.rot);
+    if (!Number.isFinite(nextX) || !Number.isFinite(nextZ) || !Number.isFinite(nextRot)) return;
+
+    // Validação simples de velocidade para reduzir teleporte e pacotes inválidos.
+    const now = Date.now();
+    const elapsed = clamp((now - (p.lastMoveAt || now)) / 1000, 0.05, 2);
+    const maxSpeed = data.vehicle ? 30 : 14;
+    const maxDistance = maxSpeed * elapsed + 4;
+    const targetX = clamp(nextX, -570, 570);
+    const targetZ = clamp(nextZ, -570, 570);
+    if (Math.hypot(targetX - p.x, targetZ - p.z) > maxDistance) {
+      socket.emit("moveCorrection", { x: p.x, z: p.z, rot: p.rot });
+      return;
+    }
+
+    p.x = targetX;
+    p.z = targetZ;
+    p.rot = nextRot;
     p.vehicle = !!data.vehicle;
+    p.lastMoveAt = now;
     socket.broadcast.emit("playerMoved", p);
-    if (Date.now() - p.lastSaveAt > 5000) {
-      p.lastSaveAt = Date.now();
+    if (now - p.lastSaveAt > 5000) {
+      p.lastSaveAt = now;
       savePlayer(p).catch(error => console.error("Falha ao salvar posição:", error));
     }
   });
