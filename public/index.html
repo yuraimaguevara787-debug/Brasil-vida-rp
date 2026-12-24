@@ -195,9 +195,9 @@ document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel
 document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
 document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});
 document.querySelector("#work").onclick=()=>socket.emit("earn");
-document.querySelector("#vehicle").onclick=()=>{self.vehicle=!self.vehicle;if(!self.vehicle)speed=0;car.visible=self.vehicle;if(self.vehicle&&myMesh)myMesh.visible=false;else if(myMesh)myMesh.visible=true;document.querySelector("#vehicle").textContent=self.vehicle?"🚶 Sair do carro":"🚗 Entrar no carro";notice(self.vehicle?"Você entrou no carro.":"Você saiu do carro.")};
+document.querySelector("#vehicle").onclick=()=>{if(!self.vehicle){const distance=Math.hypot(self.x-car.position.x,self.z-car.position.z);if(distance>6){notice("Aproxime-se do carro para entrar.");return}self.vehicle=true;self.x=car.position.x;self.z=car.position.z;if(myMesh)myMesh.visible=false;car.visible=true;notice("Você entrou no carro.")}else{self.vehicle=false;speed=0;self.x=car.position.x+Math.sin(self.rot)*3;self.z=car.position.z+Math.cos(self.rot)*3;if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.visible=true}car.visible=false;notice("Você saiu do carro.")}document.querySelector("#vehicle").textContent=self.vehicle?"🚶 Sair do carro":"🚗 Entrar no carro"};
 document.querySelectorAll("[data-key]").forEach(b=>{let k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true});["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+const keyMap={arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right"};addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys[keyMap[k]||k]=true});addEventListener("keyup",e=>{const k=e.key.toLowerCase();keys[keyMap[k]||k]=false});
 function pressed(k){return !!keys[k]}
 let last=0,lastMap=0;
 const mapCanvas=document.querySelector("#mapCanvas"),mapCtx=mapCanvas.getContext("2d");
