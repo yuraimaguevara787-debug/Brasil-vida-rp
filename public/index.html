@@ -184,7 +184,19 @@ for(let i=0;i<14;i++){
  const lane=-455+Math.floor(Math.random()*8)*130;
  makeWalker(lane+(Math.random()-.5)*18,-520+Math.random()*1040);
 }
-function addRemote(p){if(p.id===socket.id)return;let m=makePlayer(p);m.position.set(p.x,0,p.z);scene.add(m);others.set(p.id,m)}
+const remoteCars=new Map();
+function makeRemoteCar(color){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2,0.72,4.1),mat(color||0x3977aa));body.position.y=.68;body.castShadow=true;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.72,1.9),new THREE.MeshStandardMaterial({color:0x8db8c5,roughness:.22,metalness:.18}));cabin.position.set(0,1.35,-.2);g.add(cabin);
+ for(const x of [-.88,.88])for(const z of [-1.25,1.25]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,10),mat(0x171717));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.35,z);g.add(wheel)}
+ return g;
+}
+function addRemote(p){
+ if(p.id===socket.id)return;
+ let m=makePlayer(p);m.position.set(p.x,0,p.z);m.rotation.y=p.rot;scene.add(m);others.set(p.id,m);
+ if(p.vehicle){const v=makeRemoteCar(p.color);v.position.set(p.x,0,p.z);v.rotation.y=p.rot;scene.add(v);remoteCars.set(p.id,v);m.visible=false;}
+}
 function notice(t){let f=document.querySelector("#feed");f.textContent=t;setTimeout(()=>{if(f.textContent===t)f.textContent=""},3500)}
 let hasJoined=false,wantsJoin=false,activeTask=null,taskMarker=null;
 socket.on("connect",()=>{
@@ -198,15 +210,30 @@ socket.on("disconnect",()=>{
  hasJoined=false;
  if(myMesh){scene.remove(myMesh);myMesh=null;}
  for(const m of others.values())scene.remove(m);
- others.clear();
+ for(const v of remoteCars.values())scene.remove(v);
+ remoteCars.clear();others.clear();
  self.vehicle=false;speed=0;car.visible=false;
 });
 
 socket.on("welcome",d=>{self.x=d.self.x;self.z=d.self.z;d.players.forEach(addRemote);myMesh=makePlayer(d.self);scene.add(myMesh);document.querySelector("#status").textContent="Online • "+Math.max(0,d.players.length-1)+" outro(s) na cidade";document.querySelector("#cash").textContent="R$ "+d.self.money;document.querySelector("#job").textContent=d.self.job});
 socket.on("playerJoined",p=>{addRemote(p);notice(p.name+" entrou na cidade.")});
-socket.on("playerMoved",p=>{let m=others.get(p.id);if(m){const moved=Math.hypot(m.position.x-p.x,m.position.z-p.z)>.035;m.position.set(p.x,0,p.z);m.rotation.y=p.rot;if(moved)m.userData.lastMoveAt=performance.now()}});
+socket.on("playerMoved",p=>{
+ let m=others.get(p.id);if(!m)return;
+ const moved=Math.hypot(m.position.x-p.x,m.position.z-p.z)>.035;
+ m.position.set(p.x,0,p.z);m.rotation.y=p.rot;
+ if(moved)m.userData.lastMoveAt=performance.now();
+ if(p.vehicle){
+  m.visible=false;
+  let v=remoteCars.get(p.id);
+  if(!v){v=makeRemoteCar(p.color);scene.add(v);remoteCars.set(p.id,v);}
+  v.position.set(p.x,0,p.z);v.rotation.y=p.rot;
+ }else{
+  m.visible=true;
+  const v=remoteCars.get(p.id);if(v){scene.remove(v);remoteCars.delete(p.id);}
+ }
+});
 socket.on("moveCorrection",p=>{self.x=p.x;self.z=p.z;self.rot=p.rot;if(myMesh){myMesh.position.set(self.x,myMesh.position.y,self.z);myMesh.rotation.y=self.rot}if(self.vehicle)car.position.set(self.x,0,self.z);notice("Movimento sincronizado com o servidor.");});
-socket.on("playerLeft",id=>{let m=others.get(id);if(m){scene.remove(m);others.delete(id)}});
+socket.on("playerLeft",id=>{let m=others.get(id);if(m){scene.remove(m);others.delete(id)}const v=remoteCars.get(id);if(v){scene.remove(v);remoteCars.delete(id)}});
 socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.money;document.querySelector("#job").textContent=p.job});
 socket.on("taskStarted",task=>{activeTask=task;if(taskMarker)scene.remove(taskMarker);taskMarker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.35,8,32),new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6418,emissiveIntensity:.8}));ring.rotation.x=Math.PI/2;ring.position.y=.25;taskMarker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.55}));beam.position.y=2.8;taskMarker.add(beam);taskMarker.position.set(task.x,0,task.z);scene.add(taskMarker);document.querySelector("#work").textContent="✅ Concluir serviço";notice("Serviço iniciado! Vá até o marcador dourado.");});
 socket.on("taskCompleted",p=>{activeTask=null;if(taskMarker){scene.remove(taskMarker);taskMarker=null}document.querySelector("#work").textContent="📍 Iniciar serviço";document.querySelector("#cash").textContent="R$ "+p.money;notice("Serviço concluído! Você recebeu R$ "+p.reward+".");});
@@ -241,7 +268,7 @@ let f=(pressed("up")||pressed("w")?1:0)-(pressed("down")||pressed("s")?1:0),turn
 if(self.vehicle){const targetSpeed=f*22;speed=THREE.MathUtils.damp(speed,targetSpeed,3.0,dt);if(Math.abs(speed)>.2)self.rot+=turn*dt*1.35*(speed<0?-1:1);self.x=THREE.MathUtils.clamp(self.x+Math.sin(self.rot)*speed*dt,-565,565);self.z=THREE.MathUtils.clamp(self.z+Math.cos(self.rot)*speed*dt,-565,565);}
 else{const side=turn,mag=Math.hypot(f,side),nx=mag>1?side/mag:side,nf=mag>1?f/mag:f;const dx=Math.sin(cameraYaw)*nf+Math.cos(cameraYaw)*nx,dz=Math.cos(cameraYaw)*nf-Math.sin(cameraYaw)*nx;const running=pressed("sprint")||pressed("shift");const targetSpeed=(mag>0?(running?10:5.2)*Math.min(1,mag):0);speed=THREE.MathUtils.damp(speed,targetSpeed,mag>0?12:15,dt);self.x=THREE.MathUtils.clamp(self.x+dx*speed*dt,-565,565);self.z=THREE.MathUtils.clamp(self.z+dz*speed*dt,-565,565);if(mag>.05)self.rot=THREE.MathUtils.damp(self.rot,Math.atan2(dx,dz),12,dt);if(pressed("jump")&&grounded){verticalVelocity=7.2;grounded=false}if(!grounded){verticalVelocity-=18*dt;const y=(myMesh?.position.y||0)+verticalVelocity*dt;if(y<=0){if(myMesh)myMesh.position.y=0;verticalVelocity=0;grounded=true}else if(myMesh)myMesh.position.y=y;}}
 if(myMesh){myMesh.position.x=self.x;myMesh.position.z=self.z;myMesh.rotation.y=self.rot;animatePlayer(myMesh,t*.012,Math.min(1,Math.abs(speed)/5))}
-for(const m of others.values()){const moving=t-(m.userData.lastMoveAt||0)<420;animatePlayer(m,t*.012,moving?.72:0)}
+for(const m of others.values()){if(m.visible){const moving=t-(m.userData.lastMoveAt||0)<420;animatePlayer(m,t*.012,moving?.72:0)}}
 for(const v of traffic){
  if(v.axis===0){v.mesh.position.x+=v.speed*v.dir*dt;if(v.mesh.position.x>560)v.mesh.position.x=-560;if(v.mesh.position.x< -560)v.mesh.position.x=560;v.mesh.rotation.y=v.dir>0?Math.PI/2:-Math.PI/2;}
  else{v.mesh.position.z+=v.speed*v.dir*dt;if(v.mesh.position.z>560)v.mesh.position.z=-560;if(v.mesh.position.z< -560)v.mesh.position.z=560;}
