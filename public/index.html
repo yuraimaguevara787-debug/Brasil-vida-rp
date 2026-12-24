@@ -39,7 +39,7 @@ button:active{filter:brightness(1.3)}#bottom{position:fixed;left:10px;right:10px
 <button data-job="Entregador">📦 Entregador</button><button data-job="Motorista">🚕 Motorista</button><button data-job="Mecânico">🔧 Mecânico</button><button data-job="Policial">🚓 Policial</button><button data-job="Médico">🚑 Médico</button><button id="closeJobs" style="background:#6d3940">Fechar</button></div>
 <div id="bottom">
  <div id="controls"><span></span><button data-key="up">▲</button><span></span><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
- <div id="actions"><button id="vehicle">🚗 Entrar no carro</button><button id="work">💵 Trabalhar</button><button class="hold" data-hold="sprint">🏃 Correr</button><button class="hold" data-hold="jump">⬆ Pular</button></div>
+ <div id="actions"><button id="vehicle">🚗 Entrar no carro</button><button id="work">📍 Iniciar serviço</button><button class="hold" data-hold="sprint">🏃 Correr</button><button class="hold" data-hold="jump">⬆ Pular</button></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
@@ -168,7 +168,7 @@ for(let i=0;i<14;i++){
 }
 function addRemote(p){if(p.id===socket.id)return;let m=makePlayer(p);m.position.set(p.x,0,p.z);scene.add(m);others.set(p.id,m)}
 function notice(t){let f=document.querySelector("#feed");f.textContent=t;setTimeout(()=>{if(f.textContent===t)f.textContent=""},3500)}
-let hasJoined=false,wantsJoin=false;
+let hasJoined=false,wantsJoin=false,activeTask=null,taskMarker=null;
 socket.on("connect",()=>{
  document.querySelector("#status").textContent=wantsJoin?"Reconectado • entrando...":"Conectado • pronto para entrar";
  document.querySelector("#enter").disabled=false;
@@ -189,12 +189,14 @@ socket.on("playerJoined",p=>{addRemote(p);notice(p.name+" entrou na cidade.")});
 socket.on("playerMoved",p=>{let m=others.get(p.id);if(m){m.position.set(p.x,0,p.z);m.rotation.y=p.rot}});
 socket.on("playerLeft",id=>{let m=others.get(id);if(m){scene.remove(m);others.delete(id)}});
 socket.on("profile",p=>{document.querySelector("#cash").textContent="R$ "+p.money;document.querySelector("#job").textContent=p.job});
+socket.on("taskStarted",task=>{activeTask=task;if(taskMarker)scene.remove(taskMarker);taskMarker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(4,.35,8,32),new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6418,emissiveIntensity:.8}));ring.rotation.x=Math.PI/2;ring.position.y=.25;taskMarker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.55}));beam.position.y=2.8;taskMarker.add(beam);taskMarker.position.set(task.x,0,task.z);scene.add(taskMarker);document.querySelector("#work").textContent="✅ Concluir serviço";notice("Serviço iniciado! Vá até o marcador dourado.");});
+socket.on("taskCompleted",p=>{activeTask=null;if(taskMarker){scene.remove(taskMarker);taskMarker=null}document.querySelector("#work").textContent="📍 Iniciar serviço";document.querySelector("#cash").textContent="R$ "+p.money;notice("Serviço concluído! Você recebeu R$ "+p.reward+".");});
 socket.on("notice",notice);
 document.querySelector("#enter").disabled=true;document.querySelector("#enter").onclick=()=>{if(!socket.connected){notice("Aguarde a conexão com o servidor.");return}if(hasJoined)return;let n=document.querySelector("#name").value.trim()||"Morador";wantsJoin=true;socket.emit("join",{name:n});hasJoined=true;document.querySelector("#login").style.display="none"};
 document.querySelector("#jobsBtn").onclick=()=>document.querySelector("#jobPanel").style.display="block";
 document.querySelector("#closeJobs").onclick=()=>document.querySelector("#jobPanel").style.display="none";
 document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{socket.emit("job",b.dataset.job);document.querySelector("#jobPanel").style.display="none"});
-document.querySelector("#work").onclick=()=>socket.emit("earn");
+document.querySelector("#work").onclick=()=>{if(activeTask)socket.emit("completeJob");else socket.emit("startJob")};
 document.querySelector("#vehicle").onclick=()=>{if(!self.vehicle){const distance=Math.hypot(self.x-car.position.x,self.z-car.position.z);if(distance>6){notice("Aproxime-se do carro para entrar.");return}self.vehicle=true;self.x=car.position.x;self.z=car.position.z;if(myMesh)myMesh.visible=false;car.visible=true;notice("Você entrou no carro.")}else{self.vehicle=false;speed=0;self.x=car.position.x+Math.sin(self.rot)*3;self.z=car.position.z+Math.cos(self.rot)*3;if(myMesh){myMesh.position.set(self.x,0,self.z);myMesh.visible=true}car.visible=true;notice("Você saiu do carro.")}document.querySelector("#vehicle").textContent=self.vehicle?"🚶 Sair do carro":"🚗 Entrar no carro"};
 document.querySelectorAll("[data-key],[data-hold]").forEach(b=>{let k=b.dataset.key||b.dataset.hold;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;b.setPointerCapture?.(e.pointerId)});["pointerup","pointerleave","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
 const keyMap={arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right"," ":"jump"};addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys[keyMap[k]||k]=true;if(k===" "||k.startsWith("arrow"))e.preventDefault()});addEventListener("keyup",e=>{const k=e.key.toLowerCase();keys[keyMap[k]||k]=false});
@@ -231,6 +233,7 @@ for(const p of walkers){
 }
 if(self.vehicle){car.position.set(self.x,0,self.z);car.rotation.y=self.rot}
 if(t%100<18)socket.emit("move",{x:self.x,z:self.z,rot:self.rot,vehicle:self.vehicle});
+if(taskMarker){const pulse=1+Math.sin(t*.004)*.12;taskMarker.scale.setScalar(pulse);}
 let target=self.vehicle?car.position: new THREE.Vector3(self.x,0,self.z);
 const followYaw=self.vehicle?self.rot:cameraYaw;let desired=new THREE.Vector3(target.x-Math.sin(followYaw)*8,5.5+cameraPitch*5,target.z-Math.cos(followYaw)*8);
 camera.position.lerp(desired,.14);camera.lookAt(target.x,1.3+(self.vehicle?0:cameraPitch*2),target.z);
