@@ -30,7 +30,7 @@ Substitua o domínio pelo mesmo valor configurado em `APP_URL`. No Google Cloud 
 
 ### Banco de dados
 
-Na primeira inicialização, o servidor cria as tabelas `players` e `user_sessions). Use um PostgreSQL persistente e mantenha `DATABASE_URL` configurada. O endpoint `/health` informa se o banco está conectado.
+Na primeira inicialização, o servidor cria as tabelas `players` e `user_sessions`. Use um PostgreSQL persistente e mantenha `DATABASE_URL` configurada. O endpoint `/health` informa se o banco está conectado.
 
 ### Observações
 
